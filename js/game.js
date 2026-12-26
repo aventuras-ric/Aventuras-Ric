@@ -91,7 +91,8 @@ const Game = {
     const cy = Math.floor((p.y+p.h-6)/TILE); for (const cx of [Math.floor((p.x+5)/TILE),Math.floor((p.x+p.w-5)/TILE)]){ const c = tileAt(this.lv,cx,cy); if (c==='^'||c==='L'){ this.hurt(p,c==='L'?2:1,0); if (!p.dead){ p.vy = -14.5; p.sprung = 1; } break; } }
     if (p.y>ROWS*TILE+60){ this.kill(p); return; }
     // chimeneas y puntos de control
-    p.canEnter = null; if (p.ground && p.under==='C') for (const w of this.lv.warps) if (w.to && p.x+13>w.x*TILE+8 && p.x+13<w.x*TILE+72){ p.canEnter = w; if (inp.down) this.warp(p,w); break; } if (p.i===0){ Touch.enter(!!p.canEnter); Touch.power(p.energy); }
+    if (!inp.down) p.used = false; // hay que soltar ▼ antes de usar otra chimenea
+    p.canEnter = null; if (p.ground && p.under==='C') for (const w of this.lv.warps) if (w.to && p.x+13>w.x*TILE+8 && p.x+13<w.x*TILE+72){ p.canEnter = w; if (inp.down&&!p.used) this.warp(p,w); break; } if (p.i===0){ Touch.enter(!!p.canEnter); Touch.power(p.energy); }
     for (const k of this.lv.checks) if (!k.on && Math.abs(p.x+13-k.x)<34){ k.on = true; this.check = {x:k.x-13,y:k.y-36}; Sound.sfx('check'); this.burst(k.x,k.y-70,['#ffe14d','#fff'],14); p.hp = Math.min(p.hero.hp,p.hp+1); this.say('Punto de control','',70); this.keep(); persist(); }
     const g = this.lv.goal; if (g && this.state==='play' && p.zone===this.lv.main && p.x+13>g.x-16) this.win();
   },
@@ -111,7 +112,7 @@ const Game = {
   away(){ if (this.state==='ending') this.finish(); this.keep(); persist(); if (this.active()) UI.pause(); }, // al salir de la app: si ya había ganado, cuenta la victoria
   bossAt(ph){ this.boss.phase = ph; this.boss.hp = this.boss.max*(3-ph)/3; },
   record(){ save.score += this.score; save.stats.record = Math.max(save.stats.record,this.score); this.score = 0; },
-  warp(p,w){ Sound.sfx('warp'); UI.fade(); const r = this.lv.room; if (w.to==='room'){ p.back = {x:w.x*TILE+27,y:w.y*TILE-36}; p.zone = r; p.x = r.sx; p.y = r.sy; this.say('¡Zona secreta!','',80); } else { p.zone = this.lv.main; const b = p.back||this.lv.start; p.x = b.x; p.y = b.y; } p.vx = p.vy = 0; p.inv = 60; p.hurt = 0; this.camInit = true; },
+  warp(p,w){ p.used = true; Sound.sfx('warp'); UI.fade(); const r = this.lv.room; if (w.to==='room'){ p.back = {x:w.x*TILE+27,y:w.y*TILE-36}; p.zone = r; p.x = r.sx; p.y = r.sy; this.say('¡Zona secreta!','',80); } else { p.zone = this.lv.main; const b = p.back||this.lv.start; p.x = b.x; p.y = b.y; } p.vx = p.vy = 0; p.inv = 60; p.hurt = 0; this.camInit = true; },
 
   bump(cx,cy,p){ const lv = this.lv, ch = tileAt(lv,cx,cy), X = cx*TILE+20, Y = cy*TILE; this.bumps.push({x:cx,y:cy,t:10}); this.dirty(cx);
     for (const e of this.foes) if (Math.abs(e.x+e.w/2-X)<36 && Math.abs(e.y+e.h-Y)<6) this.hitFoe(e,3);

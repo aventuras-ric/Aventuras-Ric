@@ -22,7 +22,7 @@ const Touch = (()=>{
     pause.style.top = Math.max(8,s.t)+'px'; pause.style.right = Math.max(10,s.r)+'px'; pause.style.opacity = Math.max(.6,c.alpha); refresh();
   }
   function refresh(){ el.run.hidden = cfg().auto; layer.classList.toggle('keys-only',!Input.isTouch&&!editing); if (editing) el.down.hidden = false; else enter(false); }
-  let canDown = null; function enter(on){ if (editing||on===canDown) return; canDown = on; el.down.hidden = !on; if (!on) recompute(); }
+  let canDown = null; function enter(on){ if (editing||on===canDown) return; canDown = on; el.down.hidden = !on; if (!on){ for (const f of fingers.values()) if (f.on) f.on.delete('down'); recompute(); } }
   let full = null; function power(p){ const k = p>=100?100:Math.floor(p/5)*5; if (k===full) return; full = k; el.special.style.setProperty('--p',k+'%'); el.special.classList.toggle('ready',k===100); }
 
   const vis = k=>!el[k].hidden, near = (k,x,y)=>Math.hypot(x-box[k].x,y-box[k].y)/box[k].r;
