@@ -1,6 +1,6 @@
 // Guardado automático en el navegador + entrada (teclado y táctil)
 const SAVE_KEY = 'cometas-cachivaches-v1';
-const freshSave = () => ({ v:1, hero:'ian', max:0, world:0, lives:5, coins:0, score:0, best:{}, won:false, last:0,
+const freshSave = () => ({ v:1, hero:'ian', max:0, world:0, lives:5, coins:0, score:0, best:{}, won:false, last:0, mid:null,
   stats:{time:0,jumps:0,foes:0,deaths:0,coins:0,shots:0,specials:0,bosses:0,levels:0,record:0,use:{}},
   keys:DEFAULT_KEYS.map(k=>Object.fromEntries(Object.entries(k).map(([a,c])=>[a,{code:c}]))), vol:{music:.6,sfx:.8,mute:false},
   touch:{size:1,alpha:.82,auto:true,vib:true,each:{},h:{},v:{}} });
@@ -43,5 +43,5 @@ addEventListener('keydown', e=>{
 });
 addEventListener('keyup', e=>Input.down.delete(e.code));
 addEventListener('blur', ()=>{ Input.release(); if (!Input.isTouch && typeof Game!=='undefined' && Game.active()) UI.pause(); });
-document.addEventListener('visibilitychange', ()=>{ if (document.hidden){ Input.release(); persist(); if (Game.active()) UI.pause(); } Sound.sleep(document.hidden); });
-addEventListener('pagehide', ()=>{ persist(); if (Game.active()) UI.pause(); });
+document.addEventListener('visibilitychange', ()=>{ if (document.hidden){ Input.release(); Game.away(); } Sound.sleep(document.hidden); });
+addEventListener('pagehide', ()=>Game.away());

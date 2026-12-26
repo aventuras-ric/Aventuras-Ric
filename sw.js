@@ -1,5 +1,5 @@
 // Guarda el juego para jugar sin conexión; con red, usa siempre la última versión
-const C='ric-1798320509179',F=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","css/style.css","fonts/lilita.woff2","fonts/fredoka.woff2","js/art.js","js/audio.js","js/data.js","js/game.js","js/levels.js","js/physics.js","js/save.js","js/touch.js","js/ui.js"];
+const C='ric-1798321473864',F=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","css/style.css","fonts/lilita.woff2","fonts/fredoka.woff2","js/art.js","js/audio.js","js/data.js","js/game.js","js/levels.js","js/physics.js","js/save.js","js/touch.js","js/ui.js"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('ric-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).then(r=>{const q=r.clone();caches.open(C).then(c=>c.put(e.request,q)).catch(()=>{});return r}).catch(()=>caches.match(e.request).then(r=>r||Response.error())))});

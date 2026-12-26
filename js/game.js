@@ -27,13 +27,21 @@ const Game = {
     for (let i=Math.max(0,X0-1);i<X0+10&&i<lv.w;i++) for (let j=0;j<ROWS;j++){ const ch = lv.grid[i][j]; if (' HLXQ'.includes(ch)||this.bumps.some(b=>b.x===i&&b.y===j)) continue; const g = this.tileArt(i,j,ch); if (g) x.drawImage(g[0],i*40,j*40,g[1],40); } return q.cv; },
   tileArt(i,j,ch){ const g = this.lv.grid, T = this.tiles, up = g[i][j-1]; if (ch==='G') return [up!=='G'&&!'S<>'.includes(up)?T.Gt:T.G,40]; if (ch==='C') return g[i-1]&&g[i-1][j]==='C'?null:[up==='C'?T.Cm:T.Ct,80]; return [T[ch],40]; },
 
-  start(w,l,heroes){
+  // Partida a medias: foto del nivel (control alcanzado, monedas, estrellas y lo ya recogido, roto o vencido) para seguir otro día
+  sig(){ const q = this.lv; return [q.w,q.foes.length,q.items.length,q.coins.length,q.stars.length,q.checks.length].join(); }, // si una actualización cambia el nivel, la foto ya no vale
+  keep(){ if (!this.lv||!this.players.length||!(this.state==='play'||this.state==='pause')) return; const has = l=>new Set(l.filter(o=>o.id!==undefined).map(o=>o.id)), it = has(this.items), fo = has(this.foes), miss = (n,h)=>Array.from({length:n},(_,i)=>i).filter(i=>!h.has(i));
+    save.mid = {w:this.w,l:this.l,sig:this.sig(),check:{x:this.check.x,y:this.check.y},on:this.lv.checks.map(k=>k.on?1:0),got:this.got,score:this.score,stars:this.stars,time:this.time,items:miss(this.nItems,it),foes:miss(this.nFoes,fo),used:this.used,phase:this.boss?this.boss.phase:0}; },
+  restore(m){ const lv = this.lv; this.check = m.check; lv.checks.forEach((k,i)=>k.on = !!m.on[i]); this.got = m.got; this.score = m.score; this.stars = m.stars; this.time = m.time; this.used = m.used; for (const k in m.used){ const [x,y] = k.split(','); lv.grid[x][y] = m.used[k]; }
+    const it = new Set(m.items), fo = new Set(m.foes); this.items = this.items.filter(o=>!it.has(o.id)); this.foes = this.foes.filter(o=>!fo.has(o.id)); },
+  start(w,l,heroes,fresh){
     const lv = this.lv = makeLevel(w,l); this.bumps = []; this.players = []; this.lvNew = true; this.resize(); this.assets(); this.heroes = heroes; this.w = w; this.l = l; this.t = 0; this.time = 0; this.score = 0; this.got = 0; this.stars = 0; this.shake = 0; this.stop = 0;
     this.shots = []; this.bad = []; this.parts = []; this.haz = []; this.msgs = []; this.check = lv.start; this.bumps = [];
     this.foes = lv.foes.map(f=>this.mkFoe(f.type,f.x,f.y)); this.items = lv.items.map(i=>({...i,still:1})).concat(lv.coins.map(o=>({...o,k:'coin',still:1})),lv.stars.map((o,i)=>({...o,k:'star',still:1,i})));
+    this.items.forEach((o,i)=>o.id = i); this.foes.forEach((o,i)=>o.id = i); this.nItems = this.items.length; this.nFoes = this.foes.length; this.used = {}; this.refills = [];
+    const m = save.mid, on = !fresh&&m&&m.w===w&&m.l===l&&m.sig===this.sig(); if (on) this.restore(m);
     this.players = heroes.map((id,i)=>this.mkPlayer(id,i)); this.boss = lv.arena?makeBoss(WORLDS[w].boss,w,heroes[0]):null; this.cam = 0; this.camInit = true; this.state = 'play'; Input.release();
-    const u = save.stats.use; heroes.forEach(h=>u[h] = (u[h]||0)+1); save.world = w; save.last = w*5+l; persist();
-    this.say(lv.name, `Mundo ${w+1}-${l+1}`, 150); Sound.music(lv.arena?'boss':WORLDS[w].music);
+    const u = save.stats.use; heroes.forEach(h=>u[h] = (u[h]||0)+1); save.world = w; save.last = w*5+l; if (on&&this.boss&&m.phase) this.bossAt(m.phase); this.keep(); persist();
+    this.say(lv.name, on&&m.time>300?'Sigues donde lo dejaste':`Mundo ${w+1}-${l+1}`, 150); Sound.music(lv.arena?'boss':WORLDS[w].music);
   },
   mkPlayer(id,i){ const h = HEROES.find(h=>h.id===id), p = newBody(this.check.x+i*34,this.check.y,h); return Object.assign(p,{hero:h,i,hp:h.hp,energy:50,inv:90,cd:0,atk:0,anim:0,st:'idle',dead:0,turbo:0,rune:0,magic:0,burst:0,zone:this.lv.main,sq:0}); },
   mkFoe(type,x,y){ const d = FOES[type]; return {type,x,y,w:d.w,h:d.h,hp:d.hp*(type==='brute'?1+this.w*.15:1),vx:0,vy:0,dir:-1,d,hx:x,hy:y,t:Math.floor(x)%97,wind:0,wi:this.w,flash:0,cd:60}; },
@@ -45,7 +53,7 @@ const Game = {
   step(){
     if (this.stop>0){ this.stop--; return; }
     this.t++; const t = this.t, lv = this.lv;
-    if (this.state==='play'){ this.time++; save.stats.time++; }
+    if (this.state==='play'){ this.time++; save.stats.time++; if (this.time%300===0){ this.keep(); persist(); } }
     for (const p of this.players) this.stepHero(p,t);
     Input.clear(); if (this.state==='menu') return;
     const L = this.cam-220, R = this.cam+this.V.w+220;
@@ -84,7 +92,7 @@ const Game = {
     if (p.y>ROWS*TILE+60){ this.kill(p); return; }
     // chimeneas y puntos de control
     p.canEnter = null; if (p.ground && p.under==='C') for (const w of this.lv.warps) if (w.to && p.x+13>w.x*TILE+8 && p.x+13<w.x*TILE+72){ p.canEnter = w; if (inp.down) this.warp(p,w); break; } if (p.i===0){ Touch.enter(!!p.canEnter); Touch.power(p.energy); }
-    for (const k of this.lv.checks) if (!k.on && Math.abs(p.x+13-k.x)<34){ k.on = true; this.check = {x:k.x-13,y:k.y-36}; Sound.sfx('check'); this.burst(k.x,k.y-70,['#ffe14d','#fff'],14); p.hp = Math.min(p.hero.hp,p.hp+1); this.say('Punto de control','',70); persist(); }
+    for (const k of this.lv.checks) if (!k.on && Math.abs(p.x+13-k.x)<34){ k.on = true; this.check = {x:k.x-13,y:k.y-36}; Sound.sfx('check'); this.burst(k.x,k.y-70,['#ffe14d','#fff'],14); p.hp = Math.min(p.hero.hp,p.hp+1); this.say('Punto de control','',70); this.keep(); persist(); }
     const g = this.lv.goal; if (g && this.state==='play' && p.zone===this.lv.main && p.x+13>g.x-16) this.win();
   },
   fire(p,ay,k){ const a = p.hero.atk, sp = (k||p.hero.id); p.atk = 1; const vx = p.face*(a.speed+Math.abs(p.vx)*.35), dmg = a.dmg*(p.rune>0?2:1), arc = a.arc||0;
@@ -98,15 +106,17 @@ const Game = {
   hurt(p,n,dir,why){ if (p.inv>0||p.magic>0||p.dead||this.state!=='play') return; if (this.onHurt) this.onHurt(why); p.hp -= n; p.hurt = 1; Sound.sfx('hurt'); this.shake = 6; if (p.hp<=0) return this.kill(p); p.inv = 100; p.vx = dir*5; p.vy = -6; p.plat = null; },
   kill(p){ if (p.dead||this.state!=='play') return; p.hp = 0; p.dead = 1; p.st = 'dead'; p.anim = 0; p.vy = -12; save.stats.deaths++; Sound.sfx('dead'); this.shake = 8; },
   afterDeath(p){ if (p.gone) return; if (this.players.some(q=>!q.dead)){ p.gone = 1; return; }
-    save.lives--; if (save.lives<=0){ this.state = 'over'; save.lives = 5; save.coins += this.got; this.record(); persist(); Sound.music(null); Sound.sfx('lose'); UI.lose(this.score); return; }
-    persist(); this.bad = []; this.haz = []; this.shots = []; this.players = this.heroes.map((h,i)=>this.mkPlayer(h,i)); if (this.lv.arena){ const ph = this.boss?this.boss.phase:0; this.boss = makeBoss(WORLDS[this.w].boss,this.w,this.heroes[0]); this.boss.phase = ph; this.boss.hp = this.boss.max*(3-ph)/3; } this.camInit = true; UI.fade(); },
+    save.lives--; if (save.lives<=0){ this.state = 'over'; save.mid = null; save.lives = 5; save.coins += this.got; this.record(); persist(); Sound.music(null); Sound.sfx('lose'); UI.lose(this.score); return; }
+    persist(); this.bad = []; this.haz = []; this.shots = []; this.players = this.heroes.map((h,i)=>this.mkPlayer(h,i)); if (this.lv.arena){ const ph = this.boss?this.boss.phase:0; this.boss = makeBoss(WORLDS[this.w].boss,this.w,this.heroes[0]); this.bossAt(ph); } this.camInit = true; UI.fade(); },
+  away(){ if (this.state==='ending') this.finish(); this.keep(); persist(); if (this.active()) UI.pause(); }, // al salir de la app: si ya había ganado, cuenta la victoria
+  bossAt(ph){ this.boss.phase = ph; this.boss.hp = this.boss.max*(3-ph)/3; },
   record(){ save.score += this.score; save.stats.record = Math.max(save.stats.record,this.score); this.score = 0; },
   warp(p,w){ Sound.sfx('warp'); UI.fade(); const r = this.lv.room; if (w.to==='room'){ p.back = {x:w.x*TILE+27,y:w.y*TILE-36}; p.zone = r; p.x = r.sx; p.y = r.sy; this.say('¡Zona secreta!','',80); } else { p.zone = this.lv.main; const b = p.back||this.lv.start; p.x = b.x; p.y = b.y; } p.vx = p.vy = 0; p.inv = 60; p.hurt = 0; this.camInit = true; },
 
   bump(cx,cy,p){ const lv = this.lv, ch = tileAt(lv,cx,cy), X = cx*TILE+20, Y = cy*TILE; this.bumps.push({x:cx,y:cy,t:10}); this.dirty(cx);
     for (const e of this.foes) if (Math.abs(e.x+e.w/2-X)<36 && Math.abs(e.y+e.h-Y)<6) this.hitFoe(e,3);
-    if (ch==='B'){ lv.grid[cx][cy] = ' '; Sound.sfx('brick'); this.add(20); for (const [a,b] of [[-2,-6],[2,-6],[-3,-3],[3,-3]]) this.parts.push({k:'brick',x:X,y:Y+20,vx:a,vy:b,g:.45,life:50,c:this.pal.brick}); }
-    else if (ch==='Q'||ch==='H'){ lv.grid[cx][cy] = 'U'; const k = cx+','+cy, l = lv.loot[k]||'coin'; if (lv.arena) this.refill = {x:cx,y:cy,t:this.t+900}, (this.refills = this.refills||[]).push(this.refill);
+    if (ch==='B'){ lv.grid[cx][cy] = this.used[cx+','+cy] = ' '; Sound.sfx('brick'); this.add(20); for (const [a,b] of [[-2,-6],[2,-6],[-3,-3],[3,-3]]) this.parts.push({k:'brick',x:X,y:Y+20,vx:a,vy:b,g:.45,life:50,c:this.pal.brick}); }
+    else if (ch==='Q'||ch==='H'){ lv.grid[cx][cy] = 'U'; if (!lv.arena) this.used[cx+','+cy] = 'U'; const k = cx+','+cy, l = lv.loot[k]||'coin'; if (lv.arena) this.refill = {x:cx,y:cy,t:this.t+900}, (this.refills = this.refills||[]).push(this.refill);
       if (l==='coin'){ this.coin(X,Y-14); this.parts.push({k:'coin',x:X,y:Y-10,vx:0,vy:-6,g:.4,life:26}); } else if (l==='coins') for (let i=0;i<6;i++) this.items.push({k:'coin',x:X,y:Y-14,vx:(i-2.5)*1.1,vy:-7-i%2*2,life:420,wait:18}); else { this.items.push({k:l,x:X,y:Y-14,vx:l==='heart'||l==='potion'?0:1.1,vy:-7,life:900,wait:18}); Sound.sfx('crate'); } }
     else Sound.sfx('bump'); },
   coin(x,y){ this.got++; save.stats.coins++; Sound.sfx('coin'); this.add(50); for (const p of this.players) p.energy = Math.min(100,p.energy+1.6); if ((save.coins+this.got)%100===0){ save.lives++; Sound.sfx('life'); this.say('¡Vida extra!','100 monedas',90); } },
@@ -146,7 +156,7 @@ const Game = {
   win(){ if (this.state!=='play') return; this.state = 'ending'; this.endT = 130; Sound.music(null); Sound.sfx('win'); this.say('¡Nivel superado!','',130); for (const p of this.players) this.burst(p.x+13,p.y,['#ffe14d','#ff9ec4','#8ff0ff'],30,6); },
   finish(){ const {w,l} = this, i = w*5+l, sec = Math.round(this.time/60), id = `${w}-${l}`, bonus = Math.max(0,(this.lv.arena?180:300)-sec)*20; this.score += bonus; const o = save.best[id]||{score:0,time:9999,stars:0,coins:0}, rec = this.score>o.score;
     const r = {w,l,score:this.score,bonus,time:sec,coins:this.got,stars:this.stars,record:rec,arena:!!this.lv.arena}; save.best[id] = {score:Math.max(o.score,this.score),time:Math.min(o.time,sec),stars:o.stars|this.stars,coins:Math.max(o.coins,this.got)};
-    save.coins += this.got; this.got = 0; save.stats.levels++; r.last = i===TOTAL-1; r.unlocked = i>=save.max&&l===4&&!r.last; save.max = Math.max(save.max,Math.min(TOTAL-1,i+1)); if (r.last) save.won = true; if (this.lv.arena) save.stats.bosses++; this.record(); persist(); this.state = 'over'; UI.win(r); },
+    save.coins += this.got; this.got = 0; save.mid = null; save.stats.levels++; r.last = i===TOTAL-1; r.unlocked = i>=save.max&&l===4&&!r.last; save.max = Math.max(save.max,Math.min(TOTAL-1,i+1)); if (r.last) save.won = true; if (this.lv.arena) save.stats.bosses++; this.record(); persist(); this.state = 'over'; UI.win(r); },
 };
 const laserOn = (z,t)=>{ const k = (t+z.ph*z.per)%z.per; return k<z.on?2:k>z.per-28?1:0; };
 const crushY = (z,t)=>{ const k = ((t/z.per+z.ph)%1), h = z.y1-z.y0; return k<.5?z.y0:k<.58?z.y0+h*Math.pow((k-.5)/.08,2):k<.7?z.y1:z.y1-h*(k-.7)/.3; };
