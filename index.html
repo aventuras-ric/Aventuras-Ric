@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Aventuras ric</title>
+<meta name="claude:search" content="Videojuego de plataformas 2D de desplazamiento lateral para ordenador y móvil. Se elige entre cuatro personajes de dibujo animado (Fatima, Angel, Ian y Noel) y se recorren seis mundos con 24 niveles y seis jefes. Dibujo animado, colores vivos, controles configurables, botones táctiles ajustables, música y guardado automático. También: juego de saltos, platformer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#5cc3f7">
+<link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Aventuras ric">
+<script>if("serviceWorker" in navigator&&location.protocol==="https:"||location.hostname==="localhost")navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+<style>@font-face{font-family:"Lilita One";src:url(fonts/lilita.woff2) format("woff2");font-weight:400;font-display:swap}@font-face{font-family:Fredoka;src:url(fonts/fredoka.woff2) format("woff2");font-weight:300 700;font-display:swap}</style>
+<link rel="preload" href="fonts/lilita.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<canvas id="game" aria-label="Pantalla de juego"></canvas>
+<div id="touch" hidden><button id="t-pause" aria-label="Pausa"><i></i><i></i></button></div>
+<main id="ui"></main>
+<div id="tedit" hidden></div>
+<div id="rotate" hidden><svg viewBox="0 0 120 90" aria-hidden="true"><rect x="8" y="6" width="42" height="76" rx="8" fill="#fff" stroke="#2a2140" stroke-width="5"/><rect x="60" y="40" width="56" height="42" rx="8" fill="#ffcf3f" stroke="#2a2140" stroke-width="5"/><path d="M62 12c16 0 26 8 28 20m-9-6 9 8 7-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Gira el móvil</h2><p>En horizontal se ve más nivel y los pulgares no tapan nada. Si no gira, quita el bloqueo de rotación.</p><button id="r-stay">Jugar en vertical</button></div>
+<div id="safe" aria-hidden="true"></div>
+<div id="fade"></div>
+<script src="js/data.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/save.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/game.js"></script>
+<script src="js/touch.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
