@@ -6,7 +6,6 @@ export const DEFAULTS = {
   'hero.eslogan': 'El respeto se gana en la pista',
   'hero.boton': 'Ver torneos',
   'hero.imagen': '/img/portada.webp',
-  'inicio.titulo': 'Todo el circuito, a un toque',
 
   'objetivos.titulo': 'Objetivos',
   'objetivos.texto': 'Nuestro objetivo es ayudar a los jugadores a competir a nivel internacional y a mejorar su experiencia competitiva.',

@@ -2,7 +2,6 @@ import { ArrowRight, CalendarDays, Globe, Handshake, Medal, MessageCircle, Phone
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ContactModal } from '@/components/Contact'
-import { SECTIONS } from '@/components/Layout'
 import { btn, Button, Counter, Empty, Instagram, Logo, PageHead, Photo, Query, Reveal } from '@/components/ui'
 import { useFinalists, useSponsors } from '@/lib/api'
 import { useMeta } from '@/lib/app'
@@ -13,8 +12,7 @@ export function Home() {
   const { t } = useContent()
   useMeta('', 'Circuito de torneos de pádel: consulta los torneos, inscribe a tu pareja y sigue los cuadros y el ranking.')
   return (
-    <>
-      <section className="relative flex min-h-[78dvh] items-end overflow-hidden lg:min-h-[calc(100dvh-76px)] lg:items-center">
+      <section className="relative -mb-20 flex min-h-[calc(100dvh-132px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] items-end overflow-hidden lg:min-h-[calc(100dvh-76px)] lg:items-center">
         <Photo src={t('hero.imagen')} alt="" eager sizes="100vw" className="hero-img absolute inset-0 size-full" />
         <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/65 to-bg/10 lg:bg-gradient-to-r lg:from-bg lg:via-bg/60 lg:to-transparent" />
         <div className="absolute inset-x-0 bottom-0 hidden h-40 bg-gradient-to-t from-bg to-transparent lg:block" />
@@ -26,19 +24,6 @@ export function Home() {
           </div>
         </div>
       </section>
-      <section className="page pt-14">
-        <Reveal><h2 className="mb-7 text-3xl md:text-4xl">{t('inicio.titulo')}</h2></Reveal>
-        <ul className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
-          {SECTIONS.slice(1).map((x, i) => (
-            <Reveal as="li" key={x.to} delay={(i % 4) * 70}>
-              <Link to={x.to} className="card card-hover flex h-full min-h-36 flex-col justify-between gap-6 p-4 md:min-h-44 md:p-6">
-                <x.icon className="size-8 text-lime" strokeWidth={1.75} aria-hidden /><span className="text-sm font-bold leading-tight min-[400px]:text-base md:text-lg">{x.label}</span>
-              </Link>
-            </Reveal>
-          ))}
-        </ul>
-      </section>
-    </>
   )
 }
 

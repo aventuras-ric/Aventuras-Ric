@@ -7,7 +7,7 @@ import { run, supabase } from '@/lib/supabase'
 import { Head, ImageInput, useAction, useOverrides, useUi } from './kit'
 
 const GROUPS: { title: string; keys: Partial<Record<ContentKey, string>> }[] = [
-  { title: 'Portada e inicio', keys: { 'hero.imagen': 'Imagen de portada', 'hero.eslogan': 'Eslogan', 'hero.boton': 'Texto del botón', 'inicio.titulo': 'Título de los accesos' } },
+  { title: 'Portada', keys: { 'hero.imagen': 'Imagen de portada', 'hero.eslogan': 'Eslogan', 'hero.boton': 'Texto del botón' } },
   { title: 'Objetivos', keys: { 'objetivos.titulo': 'Título', 'objetivos.texto': 'Texto principal', 'objetivos.imagen': 'Imagen', 'objetivos.1.titulo': 'Bloque 1: título', 'objetivos.1.texto': 'Bloque 1: texto', 'objetivos.2.titulo': 'Bloque 2: título', 'objetivos.2.texto': 'Bloque 2: texto', 'objetivos.3.titulo': 'Bloque 3: título', 'objetivos.3.texto': 'Bloque 3: texto' } },
   { title: 'Torneos', keys: { 'torneos.titulo': 'Título', 'torneos.texto': 'Texto', 'torneos.imagen': 'Imagen para los clubes sin foto', 'torneos.pago': 'Aviso sobre el pago' } },
   { title: 'Master Finals', keys: { 'finals.titulo': 'Título', 'finals.texto': 'Texto principal', 'finals.imagen': 'Imagen', 'finals.1.titulo': 'Paso 1: título', 'finals.1.texto': 'Paso 1: texto', 'finals.2.titulo': 'Paso 2: título', 'finals.2.texto': 'Paso 2: texto', 'finals.3.titulo': 'Paso 3: título', 'finals.3.texto': 'Paso 3: texto', 'finals.4.titulo': 'Paso 4: título', 'finals.4.texto': 'Paso 4: texto' } },
