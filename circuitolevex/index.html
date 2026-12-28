@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>CIRCUITOLEVEX | Circuito de torneos de pádel</title>
+  <meta name="description" content="Circuito de torneos de pádel: consulta los torneos, inscribe a tu pareja y sigue los cuadros y el ranking.">
+  <meta name="theme-color" content="#0F0F0F">
+  <meta name="color-scheme" content="dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="LEVEX">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:site_name" content="CIRCUITOLEVEX">
+  <meta property="og:title" content="CIRCUITOLEVEX | Circuito de torneos de pádel">
+  <meta property="og:description" content="El respeto se gana en la pista.">
+  <meta property="og:image" content="%SITE%/img/compartir.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    html,body{margin:0;background:#0F0F0F;color:#fff}
+    .lv-load{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;font-family:"Montserrat Variable",Montserrat,system-ui,sans-serif;text-align:center}
+    .lv-load b{font-weight:800;font-size:clamp(26px,7vw,44px);letter-spacing:-.03em;line-height:1}
+    .lv-load b i{font-style:normal;color:#C1FF00}
+    .lv-court{height:92px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+    .lv-ball{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eaff9c,#C1FF00 55%,#8fbf00);box-shadow:0 0 18px #C1FF00aa,0 0 46px #C1FF0055;overflow:hidden;position:relative;animation:lv-b .42s cubic-bezier(.33,0,.67,.33) infinite alternate-reverse}
+    .lv-ball:before,.lv-ball:after{content:"";position:absolute;width:34px;height:34px;border:2px solid #0F0F0F66;border-radius:50%;box-sizing:border-box}
+    .lv-ball:before{left:-21px;top:-6px}.lv-ball:after{left:21px;top:6px}
+    .lv-shadow{width:34px;height:6px;margin-top:6px;border-radius:50%;background:#C1FF00;filter:blur(4px);animation:lv-s .42s cubic-bezier(.33,0,.67,.33) infinite alternate-reverse}
+    @keyframes lv-b{from{transform:translateY(-50px)}to{transform:none}}
+    @keyframes lv-s{from{transform:scaleX(.5);opacity:.2}to{transform:none;opacity:.75}}
+    #splash{position:fixed;inset:0;z-index:100;background:#0F0F0F;transition:opacity .3s}
+    #splash.out{opacity:0;pointer-events:none}
+    #splash .err{display:none;padding:0 24px;color:#B0B0B0}
+    #splash .err p{margin:0 0 18px}
+    #splash button{min-height:48px;padding:0 28px;border:0;border-radius:99px;background:#C1FF00;color:#000;font:700 16px inherit;font-family:inherit;cursor:pointer}
+    #splash.fail .err{display:block}#splash.fail .lv-court{display:none}
+    @media (prefers-reduced-motion:reduce){.lv-court{display:none}#splash{transition:none}}
+  </style>
+</head>
+<body>
+  <div id="splash" class="lv-load" role="status" aria-label="Cargando">
+    <b>CIRCUITO <i>LEVEX</i></b>
+    <div class="lv-court" aria-hidden="true"><div class="lv-ball"></div><div class="lv-shadow"></div></div>
+    <div class="err" role="alert"><p>No hemos podido cargar la página.<br>Revisa tu conexión e inténtalo de nuevo.</p><button type="button" onclick="location.reload()">Reintentar</button></div>
+  </div>
+  <script>
+    (function(){var s=document.getElementById('splash'),t0=Date.now(),done=false;
+      function fail(){if(!done)s.classList.add('fail')}
+      var t=setTimeout(fail,10000);
+      window.__splash={fail:fail,done:function(){if(done)return;done=true;clearTimeout(t);
+        setTimeout(function(){s.classList.remove('fail');s.classList.add('out');setTimeout(function(){s.remove()},320)},Math.max(0,900-(Date.now()-t0)))}};
+      window.addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')fail()},true);
+    })()
+  </script>
+  <div id="root"></div>
+  <noscript>Activa JavaScript para ver CIRCUITOLEVEX.</noscript>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
