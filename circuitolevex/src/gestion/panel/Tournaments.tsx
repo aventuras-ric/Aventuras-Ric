@@ -41,7 +41,7 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
   return (
     <Modal open wide onClose={close} title={initial.id ? 'Editar torneo' : 'Nuevo torneo'}>
       <form onSubmit={submit} noValidate className="space-y-5">
-        <ImageInput label="Foto del club" value={d.photo_url} fallback={photo({ id: d.id || 'x', photo_url: null })} onChange={(photo_url) => set({ photo_url })} />
+        <ImageInput label="Foto del club" value={d.photo_url} fallback={photo({ photo_url: null })} onChange={(photo_url) => set({ photo_url })} />
         <div className="grid gap-5 md:grid-cols-2">
           <Field label="Club" error={errors.club}><input value={d.club} maxLength={120} onChange={(e) => set({ club: e.target.value })} /></Field>
           <Field label="Provincia"><input value={d.province} maxLength={80} onChange={(e) => set({ province: e.target.value })} /></Field>
@@ -93,9 +93,9 @@ export function TournamentsAdmin() {
   }
   return <>
     <Head title="Torneos"><Button onClick={() => open()} disabled={!settings}><Plus className="size-5" aria-hidden />Nuevo torneo</Button></Head>
-    <Query q={q}>{(list) => list.length ? <ul className="space-y-3">{list.map((t) => (
+    <Query q={q}>{(list) => list.length ? <ul className="space-y-3">{list.map((t, i) => (
       <li key={t.id} className="card flex flex-wrap items-center gap-4 p-4">
-        <img src={photo(t)} alt="" className="h-16 w-24 shrink-0 rounded-xl object-cover" />
+        <img src={photo(t, i)} alt="" className="h-16 w-24 shrink-0 rounded-xl object-cover" />
         <div className="min-w-0 flex-1 basis-52"><p className="font-bold leading-snug">{t.club}</p><p className="text-sm text-muted">{t.province} · {dateText(t.event_date, false)} · {priceText(t)}</p>
           <p className="mt-1 text-sm"><span className={t.status === 'abierta' ? 'font-bold text-lime' : 'text-muted'}>{STATUS[t.status]}</span> <span className="text-muted">· {regs.filter((r) => r.tournament_id === t.id && r.status === 'activa').length} parejas</span></p></div>
         <div className="flex">

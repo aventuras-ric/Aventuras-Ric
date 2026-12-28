@@ -44,7 +44,7 @@ export function Tournaments() {
               {list.map((x, i) => (
                 <Reveal as="li" key={x.id} delay={(i % 4) * 70}>
                   <Link to={`/torneos/${x.id}`} className="card card-hover flex h-full flex-col overflow-hidden">
-                    <div className="relative"><Photo src={photo(x)} alt="" sizes="(max-width:767px) 100vw, (max-width:1024px) 50vw, 25vw" className="aspect-[16/10] w-full" />
+                    <div className="relative"><Photo src={photo(x, all.indexOf(x))} alt="" sizes="(max-width:767px) 100vw, (max-width:1024px) 50vw, 25vw" className="aspect-[16/10] w-full" />
                       <div className="absolute inset-0 bg-gradient-to-t from-card to-transparent to-45%" /><StatusTag status={x.status} className="absolute left-4 top-4" /></div>
                     <div className="flex flex-1 flex-col p-5 pt-2">
                       <h2 className="text-lg">{x.club}</h2>

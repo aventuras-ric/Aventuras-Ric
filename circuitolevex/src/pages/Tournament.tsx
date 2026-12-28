@@ -137,7 +137,7 @@ function BracketTab({ t }: { t: Tournament }) {
   }}</Query>
 }
 
-function Detail({ t }: { t: Tournament }) {
+function Detail({ t, index }: { t: Tournament; index: number }) {
   const photo = useClubPhoto()
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((x) => x.id === params.get('ver'))?.id ?? 'informacion'
@@ -152,7 +152,7 @@ function Detail({ t }: { t: Tournament }) {
   }
   return <>
     <div className="relative overflow-hidden">
-      <Photo src={photo(t)} alt="" eager sizes="100vw" className="hero-img absolute inset-0 size-full" />
+      <Photo src={photo(t, index)} alt="" eager sizes="100vw" className="hero-img absolute inset-0 size-full" />
       <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/60 to-bg/30" />
       <div className="page relative flex min-h-[320px] flex-col justify-between pb-8 pt-5 md:min-h-[400px]">
         <Link to="/torneos" className="inline-flex min-h-11 items-center gap-2 self-start font-semibold hover:text-lime"><ArrowLeft className="size-5" aria-hidden />Torneos</Link>
@@ -179,6 +179,6 @@ export function TournamentPage() {
   const q = useTournaments()
   return <Query q={q}>{(all) => {
     const t = all.find((x) => x.id === id)
-    return t ? <Detail t={t} /> : <div className="page pt-16"><Empty icon={SearchX} title="Torneo no encontrado"><p>Puede que ya no esté disponible.</p><Link to="/torneos" className={btn('primary', 'mt-6')}>Ver torneos</Link></Empty></div>
+    return t ? <Detail t={t} index={all.indexOf(t)} /> : <div className="page pt-16"><Empty icon={SearchX} title="Torneo no encontrado"><p>Puede que ya no esté disponible.</p><Link to="/torneos" className={btn('primary', 'mt-6')}>Ver torneos</Link></Empty></div>
   }}</Query>
 }

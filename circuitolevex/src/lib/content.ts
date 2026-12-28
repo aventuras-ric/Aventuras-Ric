@@ -127,6 +127,6 @@ export function useContent() {
 const CLUB_PHOTOS = ['/img/club-1.webp', '/img/club-2.webp', '/img/club-3.webp', '/img/club-4.webp']
 export function useClubPhoto() {
   const { t } = useContent()
-  return (c: { id: string; photo_url: string | null }) =>
-    c.photo_url || t('torneos.imagen') || CLUB_PHOTOS[[...c.id].reduce((n, x) => n + x.charCodeAt(0), 0) % CLUB_PHOTOS.length]
+  // Según su posición en la lista, para que las tarjetas vecinas no repitan foto
+  return (c: { photo_url: string | null }, i = 0) => c.photo_url || t('torneos.imagen') || CLUB_PHOTOS[(i + Math.floor(i / 4)) % CLUB_PHOTOS.length]
 }
