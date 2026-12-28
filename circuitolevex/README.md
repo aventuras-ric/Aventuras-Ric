@@ -43,7 +43,7 @@ La clave secreta da acceso a todo. No la subas a GitHub ni la pongas en el aloja
 npm run crear-admin
 ```
 
-Pide tu email y una contraseña de al menos 10 caracteres. Si algún día la olvidas, ejecútalo otra vez con el mismo email y pon una nueva.
+Pide tu email y una contraseña de al menos 4 caracteres. Cuanto más larga, más segura: detrás están los teléfonos y emails de los jugadores. Si algún día la olvidas, ejecútalo otra vez con el mismo email y pon una nueva.
 
 No crees el usuario ni cambies su contraseña desde Supabase: no podrías entrar, porque se guarda una clave derivada (ver Seguridad).
 
@@ -85,7 +85,7 @@ SUPABASE_URL=http://127.0.0.1:54321 ANON_KEY=... SERVICE_KEY=... npm run test:se
 
 - Un visitante no tiene permiso sobre ninguna tabla de gestión. Solo puede llamar a las funciones públicas del apartado 6 del esquema, que devuelven únicamente lo que un jugador puede ver.
 - Las plazas y los duplicados se comprueban en la base de datos, con bloqueo, aunque lleguen varios envíos a la vez.
-- La contraseña no se guarda tal cual en Supabase Auth, sino como una clave derivada con un secreto de la base de datos. Cada intento pasa por la función `session_key`, limitada a 10 intentos cada 15 minutos por conexión.
+- La contraseña no se guarda tal cual en Supabase Auth, sino como una clave derivada con un secreto de la base de datos. Cada intento pasa por la función `session_key`, limitada a 10 intentos cada 15 minutos por conexión y a 20 por hora en total para cada email.
 - Al cerrar sesión, el acceso se corta en el servidor al momento.
 - El código del panel se descarga solo tras iniciar sesión y no se guarda en la caché de la app.
 - Si restauras una copia de la base de datos en otro proyecto, incluye el esquema `private` o vuelve a ejecutar `npm run crear-admin`.

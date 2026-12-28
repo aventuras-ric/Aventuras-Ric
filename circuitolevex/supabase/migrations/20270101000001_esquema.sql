@@ -803,21 +803,22 @@ create function public.session_key(p_email text, p_password text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare v_email text := lower(btrim(coalesce(p_email, '')));
 begin
-  if length(coalesce(p_password, '')) not between 10 and 200 then raise exception 'weak_password'; end if;
+  if length(coalesce(p_password, '')) not between 4 and 200 then raise exception 'weak_password'; end if;
   if coalesce(auth.role(), '') <> 'service_role' then
     perform private.rate_limit('login_ip', private.client_ip(), 10, interval '15 minutes');
-    perform private.rate_limit('login_email', v_email, 100, interval '1 hour');
+    perform private.rate_limit('login_email', v_email, 20, interval '1 hour');
   end if;
   return encode(extensions.hmac(v_email || ':' || p_password, (select salt from private.secrets), 'sha256'), 'hex');
 end $$;
 
--- Tras entrar correctamente, pone a cero los intentos de esa conexión.
+-- Tras entrar correctamente, pone a cero los intentos de esa conexión y de ese email.
 create function public.session_started() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.assert_admin();
-  delete from private.rate_events where kind = 'login_ip' and key =
-    encode(extensions.digest((select salt from private.secrets) || private.client_ip(), 'sha256'), 'hex');
+  delete from private.rate_events r using private.secrets s
+    where (r.kind = 'login_ip' and r.key = encode(extensions.digest(s.salt || private.client_ip(), 'sha256'), 'hex'))
+       or (r.kind = 'login_email' and r.key = encode(extensions.digest(s.salt || lower(auth.jwt() ->> 'email'), 'sha256'), 'hex'));
 end $$;
 
 create function public.submit_registration(

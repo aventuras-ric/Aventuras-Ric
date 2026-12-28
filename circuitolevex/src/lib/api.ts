@@ -63,7 +63,7 @@ const MESSAGES: Record<string, string> = {
   privacy_required: 'Debes aceptar la política de privacidad.',
   rate_limited: 'Has hecho demasiados intentos. Prueba más tarde.',
   rejected: 'No hemos podido enviar el formulario. Recarga la página e inténtalo de nuevo.',
-  weak_password: 'La contraseña debe tener al menos 10 caracteres.',
+  weak_password: 'La contraseña debe tener al menos 4 caracteres.',
 }
 export function errorText(e: unknown, extra: Record<string, string> = {}): string {
   const m = e instanceof Error ? e.message : String(e)

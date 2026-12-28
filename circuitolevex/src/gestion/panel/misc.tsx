@@ -114,7 +114,7 @@ function PasswordForm() {
   const [error, setError] = useState('')
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (f.next.length < 10) return setError('La contraseña nueva debe tener al menos 10 caracteres.')
+    if (f.next.length < 4) return setError('La contraseña nueva debe tener al menos 4 caracteres.')
     if (f.next !== f.again) return setError('Las contraseñas nuevas no coinciden.')
     setError('')
     const r = await act(async () => {

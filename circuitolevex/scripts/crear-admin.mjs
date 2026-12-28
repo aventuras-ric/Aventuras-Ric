@@ -19,13 +19,13 @@ if (!email || !password) {
   const output = new Writable({ write(chunk, _enc, cb) { if (!muted) process.stdout.write(chunk); cb() } })
   const rl = createInterface({ input: process.stdin, output, terminal: true })
   email ||= (await rl.question('Email del administrador: ')).trim()
-  process.stdout.write('Contraseña (mínimo 10 caracteres, no se muestra al escribir): ')
+  process.stdout.write('Contraseña (mínimo 4 caracteres, no se muestra al escribir): ')
   muted = true
   password ||= await rl.question('')
   rl.close()
   process.stdout.write('\n')
 }
-if (password.length < 10) { console.error('La contraseña debe tener al menos 10 caracteres'); process.exit(1) }
+if (password.length < 4) { console.error('La contraseña debe tener al menos 4 caracteres'); process.exit(1) }
 
 const db = createClient(url, key, { auth: { persistSession: false } })
 const fail = (e) => { console.error('Error:', e.message); process.exit(1) }

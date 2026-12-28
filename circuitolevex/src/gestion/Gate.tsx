@@ -20,7 +20,7 @@ function Login({ onIn }: { onIn: () => void }) {
   const [password, setPassword] = useState('')
   const login = useMutation({
     mutationFn: async () => {
-      if (password.length < 10) throw new Error('Invalid login credentials')
+      if (password.length < 4) throw new Error('Invalid login credentials')
       await signIn(email, password)
       if (!(await run(supabase.rpc('is_admin')))) { await supabase.auth.signOut({ scope: 'local' }); throw new Error('Invalid login credentials') }
       await supabase.rpc('session_started')
@@ -34,7 +34,7 @@ function Login({ onIn }: { onIn: () => void }) {
         <h1 className="text-2xl">Iniciar sesión</h1>
         <Field label="Email"><input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Contraseña"><input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-        <div aria-live="assertive">{login.isError && <p className="font-semibold text-danger">{errorText(login.error, { 'Invalid login credentials': 'El email o la contraseña no son correctos.', rate_limited: 'Demasiados intentos. Espera 15 minutos y vuelve a probar.' })}</p>}</div>
+        <div aria-live="assertive">{login.isError && <p className="font-semibold text-danger">{errorText(login.error, { 'Invalid login credentials': 'El email o la contraseña no son correctos.', rate_limited: 'Demasiados intentos. Espera un rato y vuelve a probar.' })}</p>}</div>
         <Button type="submit" loading={login.isPending} className="w-full">Entrar</Button>
       </form>
       <Link to="/" className="flex min-h-11 items-center text-muted hover:text-white">Volver a la web</Link>

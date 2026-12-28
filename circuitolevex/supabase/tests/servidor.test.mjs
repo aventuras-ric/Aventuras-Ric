@@ -281,7 +281,16 @@ test('al cerrar sesión el token deja de servir y los intentos de acceso están 
   assert.ok(tries.slice(0, 10).every((r) => !r.error))
   fails(tries[10], 'rate_limited')
   fails(await visitor().auth.signInWithPassword({ email: 'jefe@test.es', password: tries[0].data }))
+  fails(await visitor().rpc('session_key', { p_email: 'corta@test.es', p_password: '123' }), 'weak_password')
+  ok(await visitor().rpc('session_key', { p_email: 'corta@test.es', p_password: '1234' }))
+  // Aunque se cambie de conexión, cada email admite 20 intentos por hora
+  const many = []
+  for (let i = 0; i < 21; i++) many.push(await visitor().rpc('session_key', { p_email: 'otro@test.es', p_password: `00${10 + i}` }))
+  assert.ok(many.slice(0, 20).every((r) => !r.error))
+  fails(many[20], 'rate_limited')
   const good = ok(await visitor().rpc('session_key', { p_email: 'JEFE@test.es', p_password: pass }))
   ok(await admin.auth.signInWithPassword({ email: 'jefe@test.es', password: good }))
   assert.equal(ok(await admin.rpc('is_admin')), true)
+  ok(await admin.rpc('session_started'))
+  for (let i = 0; i < 15; i++) ok(await visitor().rpc('session_key', { p_email: 'jefe@test.es', p_password: pass }))
 })
