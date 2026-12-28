@@ -68,6 +68,8 @@ const ERRORS: Record<string, string> = {
   category_full: 'No quedan plazas en esta categoría. Amplía las plazas del torneo o cancela otra inscripción.',
   bracket_exists: 'Ya existe un cuadro para esta categoría.',
   not_enough_pairs: 'Hacen falta al menos 2 parejas inscritas.',
+  invalid_groups: 'El número de grupos no es válido para las parejas inscritas.',
+  invalid_qualifiers: 'El número de parejas que pasan no es válido.',
   double_bye: 'Ese cambio enfrentaría a dos BYE.',
   match_incomplete: 'Faltan parejas en este partido.',
   player_already_paired: 'Uno de los jugadores ya está en otra pareja de esta categoría.',

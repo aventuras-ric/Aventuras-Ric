@@ -193,6 +193,67 @@ test('cuadros con 2, 5, 8, 13, 16 y 33 parejas', async () => {
   fails(await admin.from('matches').update({ winner: 1 }).eq('id', f[0].id).select().single())
 })
 
+test('fase de grupos: reparto, todos contra todos y fase final', async () => {
+  const base = ok(await admin.from('tournaments').select('*').eq('id', ts[2].id).single())
+  const cats = ['masculino_bronce', 'masculino_plata', 'masculino_oro']
+  const t = ok(await admin.rpc('admin_save_tournament', { p: { ...base, id: '', club: 'Grupos', categories: cats.map((category) => ({ category, capacity: 64, start_time: '09:00' })) } }))
+  const fill = async (category, n) => ok(await admin.from('registrations').insert(Array.from({ length: n }, (_, i) => ({ tournament_id: t, category, player1: `Uno ${nm(i)}`,
+    player2: `Dos ${nm(i)}`, phone: '600000000', email: 'a@b.es', price_cents: 0, price_type: 'pareja', source: 'manual' }))))
+  const gen = (p_category, p_format, p_groups, p_qualifiers) => admin.rpc('admin_generate_bracket', { p_tournament: t, p_category, p_replace: true, p_format, p_groups, p_qualifiers })
+  await fill(cats[0], 13); await fill(cats[1], 6); await fill(cats[2], 5)
+  fails(await gen(cats[0], 'grupos', 7, 0), 'invalid_groups')
+  fails(await gen(cats[0], 'grupos_eliminatoria', 4, 4), 'invalid_qualifiers')
+
+  for (const [category, n, groups, q] of [[cats[0], 13, 4, 2], [cats[1], 6, 3, 2], [cats[1], 6, 2, 2], [cats[2], 5, 1, 2], [cats[0], 13, 3, 3]]) {
+    const id = ok(await gen(category, 'grupos_eliminatoria', groups, q))
+    const e = ok(await admin.from('bracket_entries').select('*').eq('bracket_id', id))
+    const m = ok(await admin.from('matches').select('*').eq('bracket_id', id))
+    const by = Array.from({ length: groups }, (_, g) => e.filter((x) => x.group_no === g + 1))
+    assert.ok(Math.max(...by.map((x) => x.length)) - Math.min(...by.map((x) => x.length)) <= 1)
+    assert.equal(e.length, n)
+    for (const [g, team] of by.entries()) {
+      const own = m.filter((x) => x.group_no === g + 1)
+      assert.equal(own.length, team.length * (team.length - 1) / 2)
+      assert.equal(new Set(own.map((x) => [x.entry1_id, x.entry2_id].sort().join())).size, own.length, 'nadie repite rival')
+      for (const d of new Set(own.map((x) => x.matchday))) {
+        const ids = own.filter((x) => x.matchday === d).flatMap((x) => [x.entry1_id, x.entry2_id])
+        assert.equal(new Set(ids).size, ids.length, 'un partido por jornada')
+      }
+    }
+    assert.ok(ok(await admin.rpc('admin_set_winner', { p_match: m[0].id, p_winner: 2 })).ok)
+    const seeds = Array.from({ length: q }, (_, k) => by.map((x) => x[k].id)).flat()
+    ok(await admin.rpc('admin_generate_final', { p_bracket: id, p_entries: seeds }))
+    fails(await admin.rpc('admin_generate_final', { p_bracket: id, p_entries: seeds }), 'bracket_exists')
+    const f = ok(await admin.from('matches').select('*').eq('bracket_id', id).eq('round', 1))
+    assert.equal(f.flatMap((x) => [x.entry1_id, x.entry2_id]).filter(Boolean).length, groups * q)
+    const grp = (i) => e.find((x) => x.id === i)?.group_no
+    if (groups > 1) assert.ok(f.every((x) => !x.entry2_id || grp(x.entry1_id) !== grp(x.entry2_id)), `sin rivales del mismo grupo (${groups}x${q})`)
+    assert.equal(ok(await admin.from('matches').select('id').eq('bracket_id', id).eq('round', 0).eq('winner', 2)).length, 1, 'los grupos se conservan')
+  }
+
+  // Publicación por fases y cambio de grupo
+  const id = ok(await gen(cats[1], 'grupos_eliminatoria', 2, 2))
+  const e = ok(await admin.from('bracket_entries').select('*').eq('bracket_id', id))
+  const a = e.find((x) => x.group_no === 1), b = e.find((x) => x.group_no === 2)
+  const ma = ok(await admin.from('matches').select('*').eq('bracket_id', id).or(`entry1_id.eq.${a.id},entry2_id.eq.${a.id}`))
+  ok(await admin.rpc('admin_set_winner', { p_match: ma[0].id, p_winner: 1 }))
+  assert.equal(ok(await admin.rpc('admin_swap_groups', { p_entry_a: a.id, p_entry_b: b.id })).affected, 1)
+  assert.ok(ok(await admin.rpc('admin_swap_groups', { p_entry_a: a.id, p_entry_b: b.id, p_confirm: true })).ok)
+  const mm = ok(await admin.from('matches').select('*').eq('bracket_id', id)), ee = ok(await admin.from('bracket_entries').select('*').eq('bracket_id', id))
+  assert.ok(mm.every((x) => ee.find((y) => y.id === x.entry1_id).group_no === x.group_no && ee.find((y) => y.id === x.entry2_id).group_no === x.group_no))
+  ok(await admin.rpc('admin_set_group_order', { p_bracket: id, p_group: 1, p_entries: ee.filter((x) => x.group_no === 1).map((x) => x.id) }))
+  ok(await admin.rpc('admin_generate_final', { p_bracket: id, p_entries: ee.map((x) => x.id) }))
+  const pub = async () => ok(await anon.rpc('get_brackets', { p_tournament: t }))[cats[1]]
+  assert.equal(await pub(), undefined)
+  ok(await admin.from('brackets').update({ published: true }).eq('id', id).select().single())
+  let p = await pub()
+  assert.equal(p.size, 0); assert.ok(p.matches.every((x) => x.round === 0), 'la fase final sigue oculta'); assert.equal(p.entries.length, 6)
+  ok(await admin.from('brackets').update({ final_published: true }).eq('id', id).select().single())
+  p = await pub()
+  assert.equal(p.size, 8); assert.ok(p.matches.some((x) => x.round === 3))
+  for (const f of ['admin_generate_final', 'admin_swap_groups', 'admin_set_group_order']) fails(await anon.rpc(f, f === 'admin_swap_groups' ? { p_entry_a: a.id, p_entry_b: b.id } : f === 'admin_generate_final' ? { p_bracket: id, p_entries: [] } : { p_bracket: id, p_group: 1, p_entries: [] }))
+})
+
 test('ranking: visibles, orden y clasificados', async () => {
   const p = ok(await admin.from('ranking_players').insert(Array.from({ length: 14 }, (_, i) => ({ category: 'masculino_oro', name: `Jugador ${nm(i)}`, points: i * 10 }))).select())
   let r = ok(await anon.rpc('get_ranking', { p_category: 'masculino_oro' }))

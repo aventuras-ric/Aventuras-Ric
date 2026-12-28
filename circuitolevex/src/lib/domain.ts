@@ -34,10 +34,14 @@ export interface Tournament {
 export interface RankingRow { position: number; name: string; points: number }
 export type Finalists = Partial<Record<Category, { player1: string; player2: string }[]>>
 export interface Match {
-  round: number; slot: number; is_bye: boolean; winner: 1 | 2 | null; time: string | null; score: string
+  round: number; slot: number; group: number | null; matchday: number | null; key1: string | null; key2: string | null; is_bye: boolean; winner: 1 | 2 | null; time: string | null; score: string
   pair1: [string, string] | null; pair2: [string, string] | null
 }
-export type Brackets = Partial<Record<Category, { size: number; matches: Match[] }>>
+export type Format = 'eliminatoria' | 'grupos_eliminatoria' | 'grupos'
+export interface GroupEntry { key: string; group: number; rank: number | null; pair: [string, string] }
+/** round 0 = fase de grupos. size 0 = la eliminatoria todavía no está disponible. */
+export interface PublicBracket { format: Format; qualifiers: number; size: number; entries: GroupEntry[]; matches: Match[] }
+export type Brackets = Partial<Record<Category, PublicBracket>>
 export interface Review { id: string; first_name: string; last_name: string; rating: number; comment: string; created_at: string }
 export interface Reviews { total: number; average: number | null; items: Review[] }
 export interface Sponsor { name: string; logo_url: string | null; url: string | null }

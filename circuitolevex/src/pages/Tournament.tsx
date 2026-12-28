@@ -3,11 +3,12 @@ import { ArrowLeft, CalendarDays, CircleCheck, Clock, Lock, Map as MapIcon, MapP
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BracketTree } from '@/components/Bracket'
+import { GroupStage } from '@/components/Groups'
 import { btn, Button, Chips, cx, Empty, Field, Honeypot, Photo, Query } from '@/components/ui'
 import { errorText, queryClient, submitRegistration, useBrackets, useTournaments, type RegistrationSummary } from '@/lib/api'
 import { useFormGuard, useMeta } from '@/lib/app'
 import { useClubPhoto, useContent } from '@/lib/content'
-import { CATEGORIES, catLabel, dateText, hour, priceText, STATUS, type Category, type Tournament } from '@/lib/domain'
+import { CATEGORIES, catLabel, dateText, hour, priceText, STATUS, type Category, type PublicBracket, type Tournament } from '@/lib/domain'
 import { StatusTag } from './Tournaments'
 
 const TABS = [{ id: 'informacion', label: 'Información' }, { id: 'inscripcion', label: 'Inscripción' }, { id: 'cuadro', label: 'Cuadro' }] as const
@@ -122,6 +123,18 @@ function RegistrationForm({ t }: { t: Tournament }) {
   )
 }
 
+function Phases({ b }: { b: PublicBracket }) {
+  const [picked, setPicked] = useState<'grupos' | 'final'>()
+  if (b.format === 'eliminatoria') return <BracketTree size={b.size} matches={b.matches} />
+  const groups = <GroupStage entries={b.entries} matches={b.matches} qualifiers={b.qualifiers} />
+  if (b.format === 'grupos') return groups
+  const phase = picked ?? (b.size ? 'final' : 'grupos')
+  return <>
+    <div className="mb-6"><Chips label="Fase" value={phase} onChange={setPicked} options={[{ id: 'grupos', label: 'Fase de grupos' }, { id: 'final', label: 'Fase final' }]} /></div>
+    {phase === 'grupos' ? groups : b.size ? <BracketTree size={b.size} matches={b.matches} /> : <Empty icon={Network} title="Próximamente">La fase final se publicará aquí.</Empty>}
+  </>
+}
+
 function BracketTab({ t }: { t: Tournament }) {
   const q = useBrackets(t.id)
   const cats = CATEGORIES.filter((c) => t.categories.some((x) => x.category === c.id))
@@ -132,7 +145,7 @@ function BracketTab({ t }: { t: Tournament }) {
     const b = data[cat]
     return <>
       <div className="mb-6"><Chips label="Categoría del cuadro" value={cat} onChange={setPicked} options={cats} /></div>
-      {b ? <BracketTree key={cat} size={b.size} matches={b.matches} /> : <Empty icon={Network} title="Próximamente">El cuadro de {catLabel(cat)} se publicará aquí.</Empty>}
+      {b ? <Phases key={cat} b={b} /> : <Empty icon={Network} title="Próximamente">El cuadro de {catLabel(cat)} se publicará aquí.</Empty>}
     </>
   }}</Query>
 }

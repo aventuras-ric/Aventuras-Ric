@@ -96,4 +96,7 @@ SUPABASE_URL=http://127.0.0.1:54321 ANON_KEY=... SERVICE_KEY=... npm run test:se
 - **Completo:** se muestra solo cuando se llenan todas las categorías, y vuelve a abrirse si se libera una plaza.
 - **0 plazas:** la categoría no se ofrece en ese torneo.
 - **Inscripción pagada y cancelada:** deja de contar como ingreso. Si no devuelves el dinero, añádelo como ingreso manual.
+- **Formato de cada categoría:** eliminatoria directa, grupos y fase final, o solo grupos. Se elige al generar el cuadro.
+- **Fase final tras los grupos:** se genera cuando quieras, con las parejas que elijas, y se publica u oculta por separado.
+- **Clasificación de un grupo:** victorias, enfrentamiento directo si empatan dos, diferencia de sets y de juegos. También se puede ordenar a mano.
 - **Volver a generar un cuadro:** el cuadro nuevo queda oculto hasta que lo publiques.

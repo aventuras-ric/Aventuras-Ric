@@ -19,6 +19,7 @@ create type public.price_type as enum ('pareja', 'jugador');
 create type public.payment_status as enum ('pendiente', 'pagada');
 create type public.registration_status as enum ('activa', 'cancelada');
 create type public.order_mode as enum ('puntos', 'manual');
+create type public.bracket_format as enum ('eliminatoria', 'grupos_eliminatoria', 'grupos');
 create type public.movement_type as enum ('ingreso', 'gasto');
 
 -- Normaliza un nombre para detectar duplicados (tildes, mayúsculas y espacios).
@@ -190,8 +191,12 @@ create table public.brackets (
   id uuid primary key default gen_random_uuid(),
   tournament_id uuid not null,
   category public.category not null,
-  size integer not null check (size >= 2),
+  format public.bracket_format not null default 'eliminatoria',
+  groups_count integer not null default 0 check (groups_count >= 0),
+  qualifiers integer not null default 0 check (qualifiers >= 0),  -- parejas que pasan por grupo
+  size integer not null default 0,                                -- 0 = eliminatoria sin generar
   published boolean not null default false,
+  final_published boolean not null default false,                 -- fase final, tras los grupos
   created_at timestamptz not null default now(),
   unique (tournament_id, category),
   foreign key (tournament_id, category)
@@ -203,15 +208,19 @@ create table public.bracket_entries (
   bracket_id uuid not null references public.brackets (id) on delete cascade,
   registration_id uuid references public.registrations (id) on delete set null,
   player1 text not null check (length(btrim(player1)) between 1 and 100),
-  player2 text not null check (length(btrim(player2)) between 1 and 100)
+  player2 text not null check (length(btrim(player2)) between 1 and 100),
+  group_no integer,
+  group_rank integer                                              -- orden manual dentro del grupo
 );
 create index on public.bracket_entries (bracket_id);
 
 create table public.matches (
   id uuid primary key default gen_random_uuid(),
   bracket_id uuid not null references public.brackets (id) on delete cascade,
-  round integer not null check (round >= 1),       -- 1 = primera ronda
+  round integer not null check (round >= 0),       -- 0 = fase de grupos, 1 = primera ronda
   slot integer not null check (slot >= 0),         -- posición dentro de la ronda
+  group_no integer,
+  matchday integer,
   entry1_id uuid references public.bracket_entries (id) on delete set null,
   entry2_id uuid references public.bracket_entries (id) on delete set null,
   is_bye boolean not null default false,
@@ -423,7 +432,8 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform private.bump('brackets', case tg_op
     when 'INSERT' then new.published when 'DELETE' then old.published
-    else new.published or old.published end);
+    else old.published <> new.published or old.final_published <> new.final_published
+      or (new.published and new.final_published) end);
   return null;
 end $$;
 create trigger t after insert or update or delete on public.brackets
@@ -432,11 +442,19 @@ create trigger t after insert or update or delete on public.brackets
 create function private.on_match_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform private.bump('brackets', exists (select 1 from public.brackets where id = new.bracket_id and published));
+  perform private.bump('brackets', exists (select 1 from public.brackets
+    where id = new.bracket_id and published and (new.round = 0 or final_published)));
   return null;
 end $$;
 create trigger t after update on public.matches for each row execute function private.on_match_change();
-create trigger t after update on public.bracket_entries for each row execute function private.on_match_change();
+
+create function private.on_entry_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.bump('brackets', exists (select 1 from public.brackets where id = new.bracket_id and published));
+  return null;
+end $$;
+create trigger t after update on public.bracket_entries for each row execute function private.on_entry_change();
 
 -- ───────────────────────── 5. Operaciones del panel ─────────────────────────
 
@@ -532,29 +550,91 @@ begin
   return n;
 end $$;
 
-create function public.admin_generate_bracket(p_tournament uuid, p_category public.category, p_replace boolean default false) returns uuid
+-- Construye la eliminatoria con las parejas en orden de cabeza de serie. Los BYE son
+-- para las primeras y quedan repartidos; siempre son menos que los partidos de primera
+-- ronda, así que nunca coinciden dos.
+create function private.build_knockout(p_bracket uuid, p_entries uuid[]) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_n integer; v_size integer := 2; v_rounds integer := 1; v_first integer; v_byes integer;
-  v_bracket uuid; v_entries uuid[]; v_i integer := 1; v_order integer[]; v_is_bye boolean;
-  r integer; s integer; b integer; x integer; rev integer;
+  v_n integer := cardinality(p_entries); v_size integer := 2; v_rounds integer := 1;
+  v_order integer[] := array[1]; v_len integer; v_a uuid[]; v_b uuid[]; ga integer[]; gb integer[];
+  r integer; i integer; j integer; t uuid; g integer;
+begin
+  if v_n < 2 then raise exception 'not_enough_pairs'; end if;
+  while v_size < v_n loop v_size := v_size * 2; v_rounds := v_rounds + 1; end loop;
+  while cardinality(v_order) < v_size loop
+    v_len := cardinality(v_order) * 2 + 1;
+    select array_agg(case k when 1 then x else v_len - x end order by o, k) into v_order
+      from unnest(v_order) with ordinality as q(x, o), generate_series(1, 2) k;
+  end loop;
+  for i in 1..v_size / 2 loop
+    v_a[i] := p_entries[v_order[i * 2 - 1]];
+    v_b[i] := p_entries[v_order[i * 2]];   -- fuera de rango = null = BYE
+    ga[i] := (select group_no from public.bracket_entries where id = v_a[i]);
+    gb[i] := (select group_no from public.bracket_entries where id = v_b[i]);
+  end loop;
+  -- Evita, si se puede, que dos parejas del mismo grupo se crucen en la primera ronda
+  for i in 1..v_size / 2 loop
+    if ga[i] = gb[i] then
+      for j in 1..v_size / 2 loop
+        if j <> i and v_b[j] is not null and gb[j] is distinct from ga[i] and gb[i] is distinct from ga[j] then
+          t := v_b[i]; v_b[i] := v_b[j]; v_b[j] := t;
+          g := gb[i]; gb[i] := gb[j]; gb[j] := g;
+          exit;
+        end if;
+      end loop;
+    end if;
+  end loop;
+
+  delete from public.matches where bracket_id = p_bracket and round > 0;
+  update public.brackets set size = v_size where id = p_bracket;
+  for r in 1..v_rounds loop
+    insert into public.matches (bracket_id, round, slot)
+      select p_bracket, r, x from generate_series(0, (v_size >> r) - 1) x;
+  end loop;
+  for i in 1..v_size / 2 loop
+    update public.matches set entry1_id = v_a[i], entry2_id = v_b[i],
+      is_bye = v_b[i] is null, winner = case when v_b[i] is null then 1 end
+      where bracket_id = p_bracket and round = 1 and slot = i - 1;
+    if v_b[i] is null then
+      perform private.set_slot(p_bracket, 2, (i - 1) / 2, (i - 1) % 2 + 1, v_a[i]);
+    end if;
+  end loop;
+end $$;
+
+create function public.admin_generate_bracket(
+  p_tournament uuid, p_category public.category, p_replace boolean default false,
+  p_format public.bracket_format default 'eliminatoria', p_groups integer default 0, p_qualifiers integer default 0
+) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_n integer; v_bracket uuid; v_entries uuid[]; v_team uuid[]; v_m integer; v_slot integer := 0;
+  g integer; d integer; i integer; a uuid; b uuid;
 begin
   perform private.assert_admin();
   -- Impide que entren o salgan parejas mientras se sortea
   perform 1 from public.tournament_categories where tournament_id = p_tournament and category = p_category for update;
   if not found then raise exception 'category_not_found'; end if;
+  select count(*) into v_n from public.registrations
+    where tournament_id = p_tournament and category = p_category and status = 'activa';
+  if v_n < 2 then raise exception 'not_enough_pairs'; end if;
+  if p_format <> 'eliminatoria' then
+    if coalesce(p_groups, 0) < 1 or v_n / p_groups < 2 then raise exception 'invalid_groups'; end if;
+    if p_format = 'grupos_eliminatoria'
+       and (coalesce(p_qualifiers, 0) < 1 or p_qualifiers > v_n / p_groups or p_qualifiers * p_groups < 2) then
+      raise exception 'invalid_qualifiers';
+    end if;
+  end if;
   if exists (select 1 from public.brackets where tournament_id = p_tournament and category = p_category) then
     if not p_replace then raise exception 'bracket_exists'; end if;
     delete from public.brackets where tournament_id = p_tournament and category = p_category;
   end if;
-  select count(*) into v_n from public.registrations
-    where tournament_id = p_tournament and category = p_category and status = 'activa';
-  if v_n < 2 then raise exception 'not_enough_pairs'; end if;
-  while v_size < v_n loop v_size := v_size * 2; v_rounds := v_rounds + 1; end loop;
-  v_first := v_size / 2;
-  v_byes := v_size - v_n;
 
-  insert into public.brackets (tournament_id, category, size) values (p_tournament, p_category, v_size) returning id into v_bracket;
+  insert into public.brackets (tournament_id, category, format, groups_count, qualifiers, final_published)
+    values (p_tournament, p_category, p_format,
+      case when p_format = 'eliminatoria' then 0 else p_groups end,
+      case when p_format = 'grupos_eliminatoria' then p_qualifiers else 0 end,
+      p_format = 'eliminatoria') returning id into v_bracket;
   with e as (
     insert into public.bracket_entries (bracket_id, registration_id, player1, player2)
       select v_bracket, id, player1, player2 from public.registrations
@@ -562,31 +642,84 @@ begin
       returning id
   ) select array_agg(id order by gen_random_uuid()) into v_entries from e;
 
-  for r in 1..v_rounds loop
-    insert into public.matches (bracket_id, round, slot)
-      select v_bracket, r, g from generate_series(0, (v_size >> r) - 1) g;
-  end loop;
+  if p_format = 'eliminatoria' then
+    perform private.build_knockout(v_bracket, v_entries);
+    return v_bracket;
+  end if;
 
-  -- Los BYE se reparten por todo el cuadro (orden de bits invertido). Siempre son menos
-  -- que los partidos de primera ronda, así que nunca coinciden dos.
-  for s in 0..v_first - 1 loop
-    rev := 0; x := s;
-    for b in 1..v_rounds - 1 loop rev := rev * 2 + x % 2; x := x / 2; end loop;
-    v_is_bye := rev < v_byes;
-    update public.matches set
-      entry1_id = v_entries[v_i],
-      entry2_id = case when v_is_bye then null else v_entries[v_i + 1] end,
-      is_bye = v_is_bye,
-      winner = case when v_is_bye then 1 end
-    where bracket_id = v_bracket and round = 1 and slot = s;
-    if v_is_bye then
-      perform private.set_slot(v_bracket, 2, s / 2, s % 2 + 1, v_entries[v_i]);
-      v_i := v_i + 1;
-    else
-      v_i := v_i + 2;
-    end if;
+  -- Reparto equilibrado: la diferencia entre grupos es de una pareja como máximo
+  update public.bracket_entries e set group_no = (o.pos - 1) % p_groups + 1
+    from unnest(v_entries) with ordinality as o(id, pos) where e.id = o.id;
+  -- Todos contra todos, por jornadas
+  for g in 1..p_groups loop
+    select array_agg(o.id order by o.pos) into v_team
+      from unnest(v_entries) with ordinality as o(id, pos) where (o.pos - 1) % p_groups + 1 = g;
+    if cardinality(v_team) % 2 = 1 then v_team := v_team || null::uuid; end if;
+    v_m := cardinality(v_team);
+    for d in 1..v_m - 1 loop
+      for i in 1..v_m / 2 loop
+        a := v_team[i]; b := v_team[v_m + 1 - i];
+        if a is not null and b is not null then
+          insert into public.matches (bracket_id, round, slot, group_no, matchday, entry1_id, entry2_id)
+            values (v_bracket, 0, v_slot, g, d, a, b);
+          v_slot := v_slot + 1;
+        end if;
+      end loop;
+      v_team := v_team[1:1] || v_team[v_m:v_m] || v_team[2:v_m - 1];
+    end loop;
   end loop;
   return v_bracket;
+end $$;
+
+-- Crea la fase final con las parejas que elige el administrador, ordenadas por cabeza de serie.
+create function public.admin_generate_final(p_bracket uuid, p_entries uuid[], p_replace boolean default false) returns void
+language plpgsql security definer set search_path = '' as $$
+declare b public.brackets;
+begin
+  perform private.assert_admin();
+  select * into b from public.brackets where id = p_bracket for update;
+  if not found then raise exception 'match_not_found'; end if;
+  if b.format <> 'grupos_eliminatoria' then raise exception 'invalid_groups'; end if;
+  if b.size > 0 and not p_replace then raise exception 'bracket_exists'; end if;
+  if (select count(distinct id) from public.bracket_entries where bracket_id = p_bracket and id = any (p_entries)) <> cardinality(p_entries) then
+    raise exception 'invalid_qualifiers';
+  end if;
+  update public.brackets set final_published = false where id = p_bracket;
+  perform private.build_knockout(p_bracket, p_entries);
+end $$;
+
+-- Intercambia dos parejas de grupo. Sus partidos quedan sin resultado.
+create function public.admin_swap_groups(p_entry_a uuid, p_entry_b uuid, p_confirm boolean default false) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare a public.bracket_entries; b public.bracket_entries; v_n integer;
+begin
+  perform private.assert_admin();
+  perform 1 from public.brackets where id = (select bracket_id from public.bracket_entries where id = p_entry_a) for update;
+  select * into a from public.bracket_entries where id = p_entry_a;
+  select * into b from public.bracket_entries where id = p_entry_b;
+  if a.id is null or b.id is null or a.bracket_id <> b.bracket_id or a.group_no is null then raise exception 'match_not_found'; end if;
+  if a.group_no = b.group_no then return jsonb_build_object('ok', true); end if;
+  select count(*) into v_n from public.matches where bracket_id = a.bracket_id and round = 0
+    and (winner is not null or score <> '') and (entry1_id in (a.id, b.id) or entry2_id in (a.id, b.id));
+  if v_n > 0 and not p_confirm then return jsonb_build_object('ok', false, 'affected', v_n); end if;
+  update public.matches set winner = null, score = '',
+      entry1_id = case entry1_id when a.id then b.id when b.id then a.id else entry1_id end,
+      entry2_id = case entry2_id when a.id then b.id when b.id then a.id else entry2_id end
+    where bracket_id = a.bracket_id and round = 0 and (entry1_id in (a.id, b.id) or entry2_id in (a.id, b.id));
+  update public.bracket_entries set group_no = case id when a.id then b.group_no else a.group_no end, group_rank = null
+    where id in (a.id, b.id);
+  update public.bracket_entries set group_rank = null where bracket_id = a.bracket_id and group_no in (a.group_no, b.group_no);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Orden manual de un grupo (desempates). Una lista vacía vuelve al orden automático.
+create function public.admin_set_group_order(p_bracket uuid, p_group integer, p_entries uuid[]) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.assert_admin();
+  update public.bracket_entries e
+    set group_rank = (select o.pos from unnest(p_entries) with ordinality as o(id, pos) where o.id = e.id)
+    where e.bracket_id = p_bracket and e.group_no = p_group;
 end $$;
 
 -- Marca, corrige o retira (null) un ganador. Si se perderían resultados posteriores y
@@ -603,6 +736,10 @@ begin
   if p_winner is not null and p_winner not in (1, 2) then raise exception 'invalid_winner'; end if;
   if p_winner is not null and (m.entry1_id is null or m.entry2_id is null) then raise exception 'match_incomplete'; end if;
   if m.winner is not distinct from p_winner then return jsonb_build_object('ok', true); end if;
+  if m.round = 0 then  -- grupos: solo cambia la clasificación
+    update public.matches set winner = p_winner where id = p_match;
+    return jsonb_build_object('ok', true);
+  end if;
   if m.winner is not null then
     v_n := private.affected_after(m.bracket_id, m.round, m.slot);
     if v_n > 0 and not p_confirm then return jsonb_build_object('ok', false, 'affected', v_n); end if;
@@ -744,17 +881,22 @@ $$;
 
 create function public.get_brackets(p_tournament uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_object_agg(b.category, jsonb_build_object('size', b.size, 'matches', (
-    select jsonb_agg(jsonb_build_object(
-      'round', m.round, 'slot', m.slot, 'is_bye', m.is_bye, 'winner', m.winner,
-      'time', to_char(m.match_time, 'HH24:MI'), 'score', m.score,
-      'pair1', case when e1.id is not null then jsonb_build_array(e1.player1, e1.player2) end,
-      'pair2', case when e2.id is not null then jsonb_build_array(e2.player1, e2.player2) end
-    ) order by m.round, m.slot)
-    from public.matches m
-    left join public.bracket_entries e1 on e1.id = m.entry1_id
-    left join public.bracket_entries e2 on e2.id = m.entry2_id
-    where m.bracket_id = b.id))), '{}'::jsonb)
+  select coalesce(jsonb_object_agg(b.category, jsonb_build_object(
+    'format', b.format, 'qualifiers', b.qualifiers,
+    'size', case when b.final_published then b.size else 0 end,
+    'entries', (select coalesce(jsonb_agg(jsonb_build_object('key', e.id, 'group', e.group_no, 'rank', e.group_rank,
+        'pair', jsonb_build_array(e.player1, e.player2)) order by e.group_no, e.player1), '[]'::jsonb)
+      from public.bracket_entries e where e.bracket_id = b.id and e.group_no is not null),
+    'matches', (select coalesce(jsonb_agg(jsonb_build_object(
+        'round', m.round, 'slot', m.slot, 'group', m.group_no, 'matchday', m.matchday, 'is_bye', m.is_bye,
+        'winner', m.winner, 'time', to_char(m.match_time, 'HH24:MI'), 'score', m.score, 'key1', m.entry1_id, 'key2', m.entry2_id,
+        'pair1', case when e1.id is not null then jsonb_build_array(e1.player1, e1.player2) end,
+        'pair2', case when e2.id is not null then jsonb_build_array(e2.player1, e2.player2) end
+      ) order by m.round, m.slot), '[]'::jsonb)
+      from public.matches m
+      left join public.bracket_entries e1 on e1.id = m.entry1_id
+      left join public.bracket_entries e2 on e2.id = m.entry2_id
+      where m.bracket_id = b.id and (m.round = 0 or b.final_published)))), '{}'::jsonb)
   from public.brackets b where b.tournament_id = p_tournament and b.published
 $$;
 
@@ -898,7 +1040,7 @@ grant select, insert, update, delete on public.site_content, public.finance_move
 grant select, delete on public.tournaments to authenticated;
 grant select on public.tournament_categories to authenticated;
 grant select, delete on public.reviews to authenticated;       -- las reseñas no se pueden editar
-grant select, delete, update (published) on public.brackets to authenticated;
+grant select, delete, update (published, final_published) on public.brackets to authenticated;
 grant select, update (player1, player2) on public.bracket_entries to authenticated;
 grant select, update (match_time, score) on public.matches to authenticated;
 
@@ -912,7 +1054,8 @@ to anon, authenticated;
 grant execute on function
   public.is_admin(), public.session_started(), public.admin_save_tournament(jsonb), public.admin_duplicate_tournament(uuid),
   public.admin_set_ranking_order(public.category, uuid[]),
-  public.admin_generate_bracket(uuid, public.category, boolean), public.admin_set_winner(uuid, integer, boolean),
+  public.admin_generate_bracket(uuid, public.category, boolean, public.bracket_format, integer, integer),
+  public.admin_generate_final(uuid, uuid[], boolean), public.admin_swap_groups(uuid, uuid, boolean), public.admin_set_group_order(uuid, integer, uuid[]), public.admin_set_winner(uuid, integer, boolean),
   public.admin_swap_positions(uuid, integer, uuid, integer, boolean), public.admin_finance_summary()
 to authenticated;
 grant execute on function public.grant_admin(text), public.session_key(text, text) to service_role;
