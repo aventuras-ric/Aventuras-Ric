@@ -31,7 +31,7 @@ function Login({ onIn }: { onIn: () => void }) {
     <main className="flex min-h-dvh flex-col items-center justify-center gap-8 p-5">
       <Logo className="text-3xl" />
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); login.mutate() }} className="card enter w-full max-w-md space-y-5 p-6 md:p-8">
-        <h1 className="text-2xl">Iniciar sesión</h1>
+        <h1 className="text-2xl">Panel admin</h1>
         <Field label="Email"><input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Contraseña"><input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
         <div aria-live="assertive">{login.isError && <p className="font-semibold text-danger">{errorText(login.error, { 'Invalid login credentials': 'El email o la contraseña no son correctos.', rate_limited: 'Demasiados intentos. Espera un rato y vuelve a probar.' })}</p>}</div>
