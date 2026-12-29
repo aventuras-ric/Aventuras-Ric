@@ -29,7 +29,7 @@ function Login({ onIn }: { onIn: () => void }) {
   })
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-8 p-5">
-      <Logo className="text-3xl" />
+      <Logo className="h-28" />
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); login.mutate() }} className="card enter w-full max-w-md space-y-5 p-6 md:p-8">
         <h1 className="text-2xl">Panel admin</h1>
         <Field label="Email"><input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>

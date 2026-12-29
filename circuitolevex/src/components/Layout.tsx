@@ -34,7 +34,7 @@ export function Layout() {
       <a href="#contenido" className="sr-only z-50 rounded-full bg-lime px-5 py-3 font-bold text-black focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Saltar al contenido</a>
       <header className="glass sticky top-0 z-40 border-b border-line pt-[env(safe-area-inset-top)]">
         <div className="page flex h-16 items-center justify-between gap-4 lg:h-[76px]">
-          <Link to="/" aria-label="CIRCUITOLEVEX, ir al inicio" className="flex min-h-11 items-center"><Logo className="text-xl" /></Link>
+          <Link to="/" aria-label="CIRCUITOLEVEX, ir al inicio" className="flex min-h-11 shrink-0 items-center"><Logo className="h-12 lg:h-14" /></Link>
           <nav aria-label="Principal" className="hidden lg:block">
             <ul className="flex items-center">
               {SECTIONS.map((x) => (
@@ -52,7 +52,7 @@ export function Layout() {
       <footer className="border-t border-line bg-[#0a0a0a]">
         <div className="page grid gap-10 py-12 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
-            <Logo className="text-2xl" />
+            <Logo className="h-20" />
             <p className="mt-3 text-muted">{t('hero.eslogan')}</p>
             {s.instagram_url && <a href={s.instagram_url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold hover:text-lime"><Instagram className="size-5 text-lime" />{s.instagram_handle}</a>}
           </div>

@@ -46,7 +46,7 @@ function Frame({ onLeave }: { onLeave: () => void }) {
   const current = MENU.find((m) => pathname.replace(/^\/gestion\/?/, '').split('/')[0] === m.to)
   return (
     <div className="lg:grid lg:grid-cols-[260px_1fr]">
-      <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r border-line bg-[#141414] p-4 lg:block"><Logo className="mb-6 block px-4 pt-2 text-xl" />{nav}</aside>
+      <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r border-line bg-[#141414] p-4 lg:block"><Logo className="mb-6 ml-4 mt-2 h-16" />{nav}</aside>
       <header className="glass sticky top-0 z-40 flex min-h-16 items-center justify-between border-b border-line px-4 pt-[env(safe-area-inset-top)] lg:hidden">
         <span className="text-lg font-extrabold">{current?.label ?? 'Panel'}</span>
         <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center gap-2 rounded-full border border-line px-4 font-semibold"><Menu className="size-5" aria-hidden />Menú{badge(fresh + waiting)}</button>

@@ -115,9 +115,8 @@ export function Photo({ src, alt, className, eager, sizes = '(max-width:767px) 1
     onError={() => setFailed(src)} className={cx('object-cover', className)} />
 }
 
-export const Logo = ({ className }: { className?: string }) => (
-  <span className={cx('whitespace-nowrap font-extrabold tracking-tight', className)}>CIRCUITO <span className="text-lime">LEVEX</span></span>
-)
+const LOGO = '/img/logo.webp'
+export const Logo = ({ className }: { className?: string }) => <img src={LOGO} width={900} height={426} alt="CIRCUITOLEVEX" className={cx('w-auto', className)} />
 
 export const Empty = ({ icon: Icon, children, title }: { icon: LucideIcon; title?: string; children?: ReactNode }) => (
   <div className="card enter flex flex-col items-center gap-3 px-6 py-14 text-center">

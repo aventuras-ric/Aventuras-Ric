@@ -2,7 +2,7 @@ import { useIsFetching } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { queryClient } from '@/lib/api'
-import { Button } from './ui'
+import { Button, Logo } from './ui'
 
 /**
  * Animación breve al cambiar de sección. Deja libre la navegación, dura al menos 0,3 s y
@@ -34,7 +34,7 @@ export function SectionLoader() {
     <div role="status" aria-label="Cargando"
       className="lv-load fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] top-[calc(64px+env(safe-area-inset-top))] z-30 bg-bg transition-opacity duration-150 lg:bottom-0 lg:top-[76px]"
       style={{ opacity: phase === 'out' ? 0 : 1, pointerEvents: phase === 'out' ? 'none' : undefined }}>
-      <b>CIRCUITO <i>LEVEX</i></b>
+      <Logo className="h-24" />
       {phase === 'fail'
         ? <div role="alert" className="px-6"><p className="mb-5 text-muted">Está tardando más de lo normal. Revisa tu conexión.</p>
             <Button onClick={() => { start(); queryClient.resetQueries({ predicate: (q) => q.state.status !== 'success' }) }}>Reintentar</Button></div>

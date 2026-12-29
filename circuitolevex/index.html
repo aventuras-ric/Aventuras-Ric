@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0F0F0F">
   <meta name="color-scheme" content="dark">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/favicon.png" sizes="64x64" type="image/png">
   <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,8 +27,7 @@
   <style>
     html,body{margin:0;background:#0F0F0F;color:#fff}
     .lv-load{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;font-family:"Montserrat Variable",Montserrat,system-ui,sans-serif;text-align:center}
-    .lv-load b{font-weight:800;font-size:clamp(26px,7vw,44px);letter-spacing:-.03em;line-height:1}
-    .lv-load b i{font-style:normal;color:#C1FF00}
+    .lv-logo{width:min(56vw,280px);height:auto}
     .lv-court{height:92px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
     .lv-ball{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eaff9c,#C1FF00 55%,#8fbf00);box-shadow:0 0 18px #C1FF00aa,0 0 46px #C1FF0055;overflow:hidden;position:relative;animation:lv-b .42s cubic-bezier(.33,0,.67,.33) infinite alternate-reverse}
     .lv-ball:before,.lv-ball:after{content:"";position:absolute;width:34px;height:34px;border:2px solid #0F0F0F66;border-radius:50%;box-sizing:border-box}
@@ -47,7 +46,7 @@
 </head>
 <body>
   <div id="splash" class="lv-load" role="status" aria-label="Cargando">
-    <b>CIRCUITO <i>LEVEX</i></b>
+    <img src="%LOGO%" width="520" height="246" alt="CIRCUITOLEVEX" class="lv-logo">
     <div class="lv-court" aria-hidden="true"><div class="lv-ball"></div><div class="lv-shadow"></div></div>
     <div class="err" role="alert"><p>No hemos podido cargar la página.<br>Revisa tu conexión e inténtalo de nuevo.</p><button type="button" onclick="location.reload()">Reintentar</button></div>
   </div>

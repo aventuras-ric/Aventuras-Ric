@@ -17,8 +17,8 @@ export function Home() {
         <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/65 to-bg/10 lg:bg-gradient-to-r lg:from-bg lg:via-bg/60 lg:to-transparent" />
         <div className="absolute inset-x-0 bottom-0 hidden h-40 bg-gradient-to-t from-bg to-transparent lg:block" />
         <div className="page relative pb-14 pt-24">
-          <h1 className="hero-item text-[clamp(2.6rem,12.5vw,7.5rem)] leading-[.9] tracking-[-.045em]">CIRCUITO<br /><span className="text-lime">LEVEX</span></h1>
-          <p className="hero-item mt-5 max-w-md text-xl font-semibold md:text-2xl" style={{ '--d': '120ms' } as never}>{t('hero.eslogan')}</p>
+          <h1 className="hero-item"><Logo className="!w-[min(80vw,420px)] xl:!w-[520px]" /></h1>
+          <p className="hero-item mt-6 max-w-md text-xl font-semibold md:text-2xl" style={{ '--d': '120ms' } as never}>{t('hero.eslogan')}</p>
           <div className="hero-item mt-8" style={{ '--d': '220ms' } as never}>
             <Link to="/torneos" className={btn('primary', 'min-h-14 px-9 text-base')}>{t('hero.boton')}<ArrowRight className="size-5" aria-hidden /></Link>
           </div>
@@ -165,7 +165,7 @@ export function SettingsPage() {
             <li key={to}><Link to={to} className="flex min-h-13 items-center justify-between font-semibold hover:text-lime">{l}<ArrowRight className="size-5 text-lime" aria-hidden /></Link></li>)}
         </ul>
       </section></Reveal>
-      <p className="mt-10 select-none text-center text-sm text-muted"><Logo className="text-base" /><br /><span data-version onClick={tap} className="inline-block px-6 py-3">Versión {__VERSION__}</span></p>
+      <div className="mt-10 select-none text-center text-sm text-muted"><Logo className="mx-auto mb-3 h-16" /><span data-version onClick={tap} className="inline-block px-6 py-3">Versión {__VERSION__}</span></div>
     </div>
   )
 }
