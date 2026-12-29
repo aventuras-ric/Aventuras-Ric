@@ -41,7 +41,7 @@ export const DEFAULTS = {
   'resenas.titulo': 'Reseñas',
   'resenas.texto': 'Cuéntanos cómo ha sido tu experiencia en el circuito.',
   'resenas.vacio': 'Sé el primero en dejar tu reseña',
-  'resenas.aviso': 'Las reseñas las publican los propios usuarios y no están verificadas.',
+  'resenas.aviso': 'Las reseñas las escriben los propios usuarios. Las revisamos antes de publicarlas, pero no están verificadas.',
 
   'patrocinadores.titulo': 'Patrocinadores',
   'patrocinadores.texto': 'Gracias a quienes hacen posible el circuito.',
@@ -81,7 +81,7 @@ Domicilio: {domicilio}
 Correo electrónico: {email}
 
 ## Qué datos tratamos
-En la inscripción: nombre y apellidos de los dos jugadores, teléfono, correo electrónico, categoría y torneo. En las reseñas: nombre, apellido, valoración y comentario. Para evitar abusos en los formularios guardamos durante un máximo de 48 horas un identificador cifrado de la conexión, que no permite conocer la dirección IP.
+En la inscripción: nombre y apellidos de los dos jugadores, teléfono, correo electrónico, categoría y torneo. En las reseñas: nombre, apellido, valoración y comentario; se publican después de una revisión. Para evitar abusos en los formularios guardamos durante un máximo de 48 horas un identificador cifrado de la conexión, que no permite conocer la dirección IP.
 
 ## Para qué los usamos
 Para gestionar la inscripción, contactar con la pareja, organizar los cuadros y el ranking, y publicar las reseñas que se envían voluntariamente. No enviamos publicidad ni tomamos decisiones automatizadas.

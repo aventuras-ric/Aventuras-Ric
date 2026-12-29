@@ -1,21 +1,23 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Handshake, MessageSquareText, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { ArrowDown, ArrowUp, Check, Handshake, MessageSquareText, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { btn, Button, Empty, Field, Modal, Query, Stars } from '@/components/ui'
+import { btn, Button, Chips, Empty, Field, Modal, Query, Stars } from '@/components/ui'
 import { useFormGuard } from '@/lib/app'
-import { catLabel, dateTime, money, type PriceType, type Review } from '@/lib/domain'
+import { catLabel, dateTime, money, type PriceType } from '@/lib/domain'
 import { run, supabase } from '@/lib/supabase'
 import { signIn } from '../Gate'
-import { eurosInput, Head, IconBtn, ImageInput, must, parseEuros, Stat, useAction, useAdminTournaments, useRegistrations, useSettings, useSummary, useUi, type AdminSettings } from './kit'
+import { eurosInput, Head, IconBtn, ImageInput, must, parseEuros, Stat, useAction, useAdminTournaments, useAllReviews, useRegistrations, useSettings, useSummary, useUi, type AdminReview, type AdminSettings } from './kit'
 
 export function Overview() {
+  const waiting = useAllReviews().data?.filter((r) => !r.approved).length ?? 0
   const regs = useRegistrations(), summary = useSummary().data ?? [], ts = useAdminTournaments().data ?? []
   const income = summary.reduce((n, r) => n + Number(r.registration_income) + Number(r.manual_income), 0), expenses = summary.reduce((n, r) => n + Number(r.expenses), 0)
   return <>
     <Head title="Resumen" />
     <Query q={regs}>{(all) => { const active = all.filter((r) => r.status === 'activa'); return <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="Sin revisar" value={all.filter((r) => !r.seen_at).length} tone="text-lime" /><Stat label="Parejas inscritas" value={active.length} /><Stat label="Pendientes de pago" value={active.filter((r) => r.payment === 'pendiente').length} /><Stat label="Beneficio" value={money(income - expenses)} /></div>
+      {waiting > 0 && <Link to="/gestion/resenas" className="card mt-4 flex min-h-14 items-center justify-between gap-3 border-lime/50 px-5 font-semibold">{waiting === 1 ? 'Hay 1 reseña por revisar' : `Hay ${waiting} reseñas por revisar`}<MessageSquareText className="size-5 text-lime" aria-hidden /></Link>}
       <h2 className="mb-3 mt-8 text-xl">Últimas inscripciones</h2>
       {all.length ? <ul className="card divide-y divide-line">{all.slice(0, 6).map((r) => <li key={r.id}><Link to={`/gestion/inscripciones?hoja=${r.id}`} className="block px-5 py-3 hover:bg-white/5"><span className="font-semibold">{!r.seen_at && <span className="mr-2 rounded-full bg-lime px-2.5 py-0.5 text-xs font-extrabold text-black">Nueva</span>}{r.player1} y {r.player2}</span><span className="block text-sm text-muted">{ts.find((t) => t.id === r.tournament_id)?.club} · {catLabel(r.category)} · {dateTime(r.created_at)}</span></Link></li>)}</ul> : <p className="text-muted">Todavía no hay inscripciones.</p>}
       <Link to="/gestion/inscripciones" className={btn('ghost', 'mt-5')}>Ver todas</Link>
@@ -23,20 +25,28 @@ export function Overview() {
   </>
 }
 
-const PAGE = 30
 export function Reviews() {
   const { confirm } = useUi()
   const { act, busy } = useAction('reviews')
-  const q = useInfiniteQuery({ queryKey: ['staff', 'reviews'], initialPageParam: 0,
-    queryFn: ({ pageParam }) => run(supabase.from('reviews').select('*').order('created_at', { ascending: false }).order('id').range(pageParam, pageParam + PAGE - 1)) as Promise<Review[]>,
-    getNextPageParam: (l, all) => (l.length === PAGE ? all.length * PAGE : undefined) })
+  const q = useAllReviews()
+  const [view, setView] = useState<'pendientes' | 'publicadas'>('pendientes')
+  const set = (r: AdminReview, approved: boolean) => act(() => must(supabase.from('reviews').update({ approved }).eq('id', r.id).select('id')), approved ? 'Reseña publicada' : 'Reseña retirada de la web')
+  const remove = async (r: AdminReview) => { if (await confirm({ title: 'Eliminar reseña', text: `Reseña de ${r.first_name} ${r.last_name}. No se puede deshacer.`, action: 'Eliminar', danger: true })) act(() => must(supabase.from('reviews').delete().eq('id', r.id).select('id')), 'Reseña eliminada') }
   return <>
     <Head title="Reseñas" />
-    <p className="mb-5 text-muted">Elimina las que contengan spam, insultos o datos personales. El texto y la nota no se pueden modificar.</p>
-    <Query q={{ ...q, data: q.data?.pages.flat() }}>{(list) => list.length ? <ul className="space-y-3">{list.map((r) => (
-      <li key={r.id} className="card flex items-start gap-3 p-5"><div className="min-w-0 flex-1"><p className="font-bold">{r.first_name} {r.last_name}</p><Stars value={r.rating} size="size-4" /><p className="mt-2 whitespace-pre-line">{r.comment}</p><p className="mt-2 text-sm text-muted">{dateTime(r.created_at)}</p></div>
-        <IconBtn label={`Eliminar la reseña de ${r.first_name} ${r.last_name}`} danger disabled={busy} onClick={async () => { if (await confirm({ title: 'Eliminar reseña', text: `Reseña de ${r.first_name} ${r.last_name}. No se puede deshacer.`, action: 'Eliminar', danger: true })) act(() => must(supabase.from('reviews').delete().eq('id', r.id).select('id')), 'Reseña eliminada') }}><Trash2 className="size-5" /></IconBtn></li>))}</ul> : <Empty icon={MessageSquareText} title="Todavía no hay reseñas" />}</Query>
-    {q.hasNextPage && <Button variant="ghost" className="mt-5" loading={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>Cargar más</Button>}
+    <p className="mb-5 text-muted">Ninguna reseña aparece en la web hasta que la apruebas. El texto y la nota no se pueden modificar.</p>
+    <Query q={q}>{(all) => {
+      const pending = all.filter((r) => !r.approved), list = view === 'pendientes' ? pending : all.filter((r) => r.approved)
+      return <>
+        <div className="mb-5"><Chips label="Estado" value={view} onChange={setView} options={[{ id: 'pendientes', label: `Pendientes (${pending.length})` }, { id: 'publicadas', label: `Publicadas (${all.length - pending.length})` }]} /></div>
+        {list.length ? <ul className="space-y-3">{list.map((r) => (
+          <li key={r.id} className="card p-5"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold">{r.first_name} {r.last_name}</p><Stars value={r.rating} size="size-4" /></div>
+            <p className="mt-2 whitespace-pre-line">{r.comment}</p><p className="mt-2 text-sm text-muted">{dateTime(r.created_at)}</p>
+            <div className="mt-4 flex flex-wrap gap-2">{r.approved ? <Button variant="ghost" disabled={busy} onClick={() => set(r, false)}>Retirar de la web</Button> : <Button disabled={busy} onClick={() => set(r, true)}><Check className="size-5" aria-hidden />Aprobar y publicar</Button>}
+              <Button variant="danger" disabled={busy} onClick={() => remove(r)} aria-label={`Eliminar la reseña de ${r.first_name} ${r.last_name}`}><Trash2 className="size-5" aria-hidden />Eliminar</Button></div></li>))}</ul>
+          : <Empty icon={MessageSquareText} title={view === 'pendientes' ? 'No hay reseñas pendientes' : 'Todavía no hay reseñas publicadas'} />}
+      </>
+    }}</Query>
   </>
 }
 

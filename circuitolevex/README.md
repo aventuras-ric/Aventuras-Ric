@@ -92,6 +92,7 @@ SUPABASE_URL=http://127.0.0.1:54321 ANON_KEY=... SERVICE_KEY=... npm run test:se
 
 ## Cómo funcionan algunos detalles
 
+- **Reseñas:** llegan al panel como pendientes y solo se ven en la web cuando se aprueban.
 - **Fecha pasada:** el torneo aparece como Finalizado y deja de admitir inscripciones.
 - **Completo:** se muestra solo cuando se llenan todas las categorías, y vuelve a abrirse si se libera una plaza.
 - **0 plazas:** la categoría no se ofrece en ese torneo.

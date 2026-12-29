@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { createPortal } from 'react-dom'
 import { Button, Modal } from '@/components/ui'
 import { errorText, queryClient } from '@/lib/api'
-import type { Category, PriceType, Settings, Status } from '@/lib/domain'
+import type { Category, PriceType, Review, Settings, Status } from '@/lib/domain'
 import { run, supabase } from '@/lib/supabase'
 
 /* ───────── Tipos ───────── */
@@ -19,6 +19,7 @@ export interface Registration {
   price_cents: number; price_type: PriceType; payment: 'pendiente' | 'pagada'; paid_at: string | null; status: 'activa' | 'cancelada'
   cancelled_at: string | null; privacy_accepted_at: string | null; source: 'web' | 'manual'; internal_note: string; seen_at: string | null; created_at: string
 }
+export interface AdminReview extends Review { approved: boolean }
 export interface Player { id: string; category: Category; name: string; points: number; manual_position: number }
 export interface RankingConfig { category: Category; visible_count: number; order_mode: 'puntos' | 'manual'; finals_published: boolean }
 export interface FinalPair { id: string; category: Category; player1_id: string; player2_id: string; position: number }
@@ -46,6 +47,7 @@ export const usePlayers = () => useQuery({ queryKey: ['staff', 'ranking', 'playe
 export const useRankingConfig = () => useQuery({ queryKey: ['staff', 'ranking', 'config'], queryFn: () => all<RankingConfig>(() => from('ranking_config').select('*').order('category')) })
 export const usePairs = () => useQuery({ queryKey: ['staff', 'finals'], queryFn: () => all<FinalPair>(() => from('final_pairs').select('*').order('position').order('created_at')) })
 export const useMovements = () => useQuery({ queryKey: ['staff', 'finance', 'movements'], queryFn: () => all<Movement>(() => from('finance_movements').select('*').order('movement_date', { ascending: false }).order('created_at', { ascending: false })) })
+export const useAllReviews = () => useQuery({ queryKey: ['staff', 'reviews'], queryFn: () => all<AdminReview>(() => from('reviews').select('*').order('created_at', { ascending: false }).order('id')) })
 export const useSummary = () => useQuery({ queryKey: ['staff', 'finance', 'summary'], queryFn: () => run(supabase.rpc('admin_finance_summary')) as Promise<Summary[]> })
 
 /** Un cambio en un tema puede afectar a varias pantallas. */

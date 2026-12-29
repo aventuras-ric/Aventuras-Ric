@@ -291,15 +291,25 @@ test('finanzas cuadran al añadir, editar y eliminar', async () => {
   assert.equal((await sum(t)).registration_income, 7500)
 })
 
-test('reseñas: publicación inmediata, media real, antispam y sin edición', async () => {
+test('reseñas: solo se publican las aprobadas, media real, antispam y sin edición', async () => {
   const v = visitor()
   const send = (o = {}) => v.rpc('submit_review', { p_first_name: 'Ana', p_last_name: 'Gil', p_rating: 5, p_comment: 'Muy bien', p_device: 'd1', ...o })
   fails(await send({ p_website: 'x' }), 'rejected')
   fails(await send({ p_rating: 6 }), 'invalid_rating')
   fails(await send({ p_comment: 'x'.repeat(601) }), 'invalid_comment')
-  const id = ok(await send()); ok(await send({ p_rating: 2 }))
+  assert.equal((await send()).error, null); assert.equal((await send({ p_rating: 2 })).error, null)
   fails(await send(), 'rate_limited')
-  const r = ok(await anon.rpc('get_reviews'))
+  assert.deepEqual(ok(await anon.rpc('get_reviews')), { total: 0, average: null, items: [] })
+  const all = ok(await admin.from('reviews').select('*').order('rating'))
+  assert.equal(all.length, 2); assert.ok(all.every((x) => !x.approved))
+  fails(await anon.from('reviews').update({ approved: true }).eq('id', all[0].id).select())
+  assert.deepEqual(ok(await outsider.from('reviews').update({ approved: true }).eq('id', all[0].id).select('id')), [])
+  ok(await admin.from('reviews').update({ approved: true }).eq('id', all[0].id).select('id').single())
+  let r = ok(await anon.rpc('get_reviews'))
+  assert.equal(r.total, 1); assert.equal(r.average, 2); assert.ok(!('approved' in r.items[0]))
+  const id = all[1].id
+  ok(await admin.from('reviews').update({ approved: true }).eq('id', id).select('id').single())
+  r = ok(await anon.rpc('get_reviews'))
   assert.equal(r.total, 2); assert.equal(r.average, 3.5)
   fails(await admin.from('reviews').update({ rating: 1 }).eq('id', id).select())
   ok(await admin.from('reviews').delete().eq('id', id).select().single())

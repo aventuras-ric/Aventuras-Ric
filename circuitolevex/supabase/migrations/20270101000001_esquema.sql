@@ -247,6 +247,7 @@ create table public.reviews (
   last_name text not null check (length(last_name) between 1 and 60),
   rating smallint not null check (rating between 1 and 5),
   comment text not null check (length(comment) between 1 and 600),
+  approved boolean not null default false,                       -- solo se publican las aprobadas
   created_at timestamptz not null default now()
 );
 create index on public.reviews (created_at desc, id);
@@ -389,7 +390,6 @@ create trigger t after insert or update or delete on public.site_content for eac
 create trigger t after insert or update or delete on public.tournaments for each statement execute function private.on_change('tournaments', 'true');
 create trigger t after insert or update or delete on public.tournament_categories for each statement execute function private.on_change('tournaments', 'true');
 create trigger t after insert or update or delete on public.ranking_players for each statement execute function private.on_change('ranking', 'true');
-create trigger t after insert or update or delete on public.reviews for each statement execute function private.on_change('reviews', 'true');
 create trigger t after insert or update or delete on public.sponsors for each statement execute function private.on_change('sponsors', 'true');
 create trigger t after insert or update or delete on public.finance_movements for each statement execute function private.on_change('finance', 'false');
 
@@ -405,6 +405,17 @@ begin
 end $$;
 create trigger t after insert or update or delete on public.registrations
   for each row execute function private.on_registration_change();
+
+-- Una reseña pendiente no genera ningún aviso público.
+create function private.on_review_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.bump('reviews', case tg_op when 'INSERT' then new.approved when 'DELETE' then old.approved
+    else new.approved or old.approved end);
+  return null;
+end $$;
+create trigger t after insert or update or delete on public.reviews
+  for each row execute function private.on_review_change();
 
 create function private.on_ranking_config_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -903,10 +914,10 @@ $$;
 create function public.get_reviews(p_limit integer default 10, p_offset integer default 0) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'total', (select count(*) from public.reviews),
-    'average', (select round(avg(rating), 2) from public.reviews),
+    'total', (select count(*) from public.reviews where approved),
+    'average', (select round(avg(rating), 2) from public.reviews where approved),
     'items', coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc, r.id) from (
-      select * from public.reviews order by created_at desc, id
+      select id, first_name, last_name, rating, comment, created_at from public.reviews where approved order by created_at desc, id
       limit least(greatest(p_limit, 1), 100) offset greatest(p_offset, 0)) r), '[]'::jsonb))
 $$;
 
@@ -988,9 +999,8 @@ end $$;
 
 create function public.submit_review(
   p_first_name text, p_last_name text, p_rating integer, p_comment text, p_device text, p_website text default ''
-) returns uuid
+) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_id uuid;
 begin
   if coalesce(p_website, '') <> '' then raise exception 'rejected'; end if;
   if length(private.clean(p_first_name)) not between 1 and 40 or length(private.clean(p_last_name)) not between 1 and 60 then raise exception 'invalid_name'; end if;
@@ -1000,8 +1010,7 @@ begin
   perform private.rate_limit('review_ip', private.client_ip(), 6, interval '1 hour');
   perform private.rate_limit('review_device', coalesce(nullif(left(p_device, 100), ''), private.client_ip()), 2, interval '1 day');
   insert into public.reviews (first_name, last_name, rating, comment)
-    values (private.clean(p_first_name), private.clean(p_last_name), p_rating, btrim(p_comment)) returning id into v_id;
-  return v_id;
+    values (private.clean(p_first_name), private.clean(p_last_name), p_rating, btrim(p_comment));
 end $$;
 
 -- ───────────────────────── 7. Permisos y RLS ─────────────────────────
@@ -1039,7 +1048,8 @@ grant select, insert, update, delete on public.site_content, public.finance_move
   public.ranking_players, public.final_pairs, public.registrations to authenticated;
 grant select, delete on public.tournaments to authenticated;
 grant select on public.tournament_categories to authenticated;
-grant select, delete on public.reviews to authenticated;       -- las reseñas no se pueden editar
+-- Se pueden aprobar, ocultar o eliminar, pero no cambiar su texto ni su nota
+grant select, delete, update (approved) on public.reviews to authenticated;
 grant select, delete, update (published, final_published) on public.brackets to authenticated;
 grant select, update (player1, player2) on public.bracket_entries to authenticated;
 grant select, update (match_time, score) on public.matches to authenticated;

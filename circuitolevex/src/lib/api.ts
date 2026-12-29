@@ -35,7 +35,7 @@ export interface RegistrationSummary {
   phone: string; email: string; price_cents: number; price_type: 'pareja' | 'jugador'
 }
 export const submitRegistration = (args: Record<string, unknown>) => rpc<RegistrationSummary>('submit_registration', args)
-export const submitReview = (args: Record<string, unknown>) => rpc<string>('submit_review', args)
+export const submitReview = (args: Record<string, unknown>) => rpc<unknown>('submit_review', args)
 
 /** Escucha los avisos de cambios y vuelve a pedir lo que haya cambiado. */
 export function listenSignals(table: string, onTopic: (topic: string) => void, onReady: () => void) {

@@ -2,7 +2,7 @@ import { CircleCheck, MessageSquareText, Star } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Button, Counter, cx, Empty, ErrorState, Field, Honeypot, PageHead, Reveal, Spinner, Stars } from '@/components/ui'
-import { errorText, queryClient, submitReview, useReviews } from '@/lib/api'
+import { errorText, submitReview, useReviews } from '@/lib/api'
 import { useFormGuard, useMeta } from '@/lib/app'
 import { useContent } from '@/lib/content'
 
@@ -20,7 +20,7 @@ function ReviewForm() {
   const [hover, setHover] = useState(0)
   const send = useMutation({
     mutationFn: () => submitReview({ p_first_name: f.first, p_last_name: f.last, p_rating: f.rating, p_comment: f.comment, p_device: deviceId(), p_website: f.trap }),
-    onSuccess: () => { setF(empty); queryClient.invalidateQueries({ queryKey: ['reviews'] }) },
+    onSuccess: () => setF(empty),
   })
   const dirty = !!(f.first || f.last || f.comment || f.rating)
   useFormGuard(dirty)
@@ -57,9 +57,9 @@ function ReviewForm() {
       <Honeypot value={f.trap} onChange={(trap) => setF({ ...f, trap })} />
       <div aria-live="polite">
         {send.isError && <p className="text-danger">{errorText(send.error)}</p>}
-        {send.isSuccess && !dirty && <p className="flex items-center gap-2 font-semibold text-lime"><CircleCheck className="size-5" aria-hidden />Gracias. Tu reseña ya está publicada.</p>}
+        {send.isSuccess && !dirty && <p className="flex items-start gap-2 font-semibold text-lime"><CircleCheck className="mt-0.5 size-5 shrink-0" aria-hidden />Gracias. Hemos recibido tu reseña y se publicará después de revisarla.</p>}
       </div>
-      <Button type="submit" loading={send.isPending} className="w-full md:w-auto">Publicar reseña</Button>
+      <Button type="submit" loading={send.isPending} className="w-full md:w-auto">Enviar reseña</Button>
     </form>
   )
 }
