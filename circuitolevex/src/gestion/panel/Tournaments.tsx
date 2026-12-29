@@ -45,7 +45,7 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
         <div className="grid gap-5 md:grid-cols-2">
           <Field label="Club" error={errors.club}><input value={d.club} maxLength={120} onChange={(e) => set({ club: e.target.value })} /></Field>
           <Field label="Provincia"><input value={d.province} maxLength={80} onChange={(e) => set({ province: e.target.value })} /></Field>
-          <Field label="Dirección" className="md:col-span-2" hint="Se usa para el mapa y para el botón Cómo llegar."><input value={d.address} maxLength={250} onChange={(e) => set({ address: e.target.value })} /></Field>
+          <Field label="Dirección" className="md:col-span-2" hint="Se usa en el botón Cómo llegar."><input value={d.address} maxLength={250} onChange={(e) => set({ address: e.target.value })} /></Field>
           <Field label="Fecha" hint="Si la dejas vacía, se muestra Fecha por confirmar. Pasada la fecha, el torneo aparece como Finalizado."><input type="date" value={d.event_date ?? ''} onChange={(e) => set({ event_date: e.target.value || null })} /></Field>
           <Field label="Estado"><select value={d.status} onChange={(e) => set({ status: e.target.value as Status })}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           <Field label="Precio (€)" error={errors.price} hint="Las inscripciones ya recibidas conservan su precio."><input inputMode="decimal" value={d.price} onChange={(e) => set({ price: e.target.value })} /></Field>

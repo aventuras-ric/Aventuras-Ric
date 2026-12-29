@@ -173,7 +173,6 @@ export function SettingsPage() {
 export function Legal({ page }: { page: 'aviso' | 'privacidad' | 'cookies' }) {
   const { t } = useContent()
   const title = { aviso: 'Aviso legal', privacidad: 'Política de privacidad', cookies: 'Política de cookies' }[page]
-  const [allowed, setAllowed] = useState(() => localStorage.getItem('levex-mapa') === '1')
   useMeta(title)
   return (
     <div className="page max-w-3xl">
@@ -181,8 +180,6 @@ export function Legal({ page }: { page: 'aviso' | 'privacidad' | 'cookies' }) {
       <div className="space-y-4 leading-relaxed text-[#d0d0d0]">
         {t(`legal.${page}`).split(/\n+/).filter(Boolean).map((l, i) => l.startsWith('## ') ? <h2 key={i} className="pt-5 text-xl text-white">{l.slice(3)}</h2> : <p key={i}>{l}</p>)}
       </div>
-      {page === 'cookies' && <div className="card mt-8 p-6"><p className="font-semibold">Mapa de Google: {allowed ? 'autorizado' : 'no autorizado'}</p>
-        {allowed && <Button variant="ghost" className="mt-4" onClick={() => { localStorage.removeItem('levex-mapa'); setAllowed(false) }}>Retirar autorización</Button>}</div>}
     </div>
   )
 }

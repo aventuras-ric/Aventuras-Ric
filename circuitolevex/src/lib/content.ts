@@ -102,13 +102,13 @@ No cedemos datos a terceros, salvo obligación legal. Los proveedores que alojan
 Puedes solicitar el acceso, la rectificación, la supresión, la oposición, la limitación o la portabilidad de tus datos escribiendo a {email}. También puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).`,
 
   'legal.cookies': `## Qué utilizamos
-Esta web no usa cookies de publicidad ni de análisis. Solo guarda en tu dispositivo datos técnicos imprescindibles, como tu decisión sobre el mapa o un identificador aleatorio que evita el envío masivo de reseñas.
+Esta web no usa cookies de publicidad ni de análisis. Solo guarda en tu dispositivo datos técnicos imprescindibles, como un identificador aleatorio que evita el envío masivo de reseñas.
 
-## Mapa de Google
-En la página de cada torneo puedes mostrar un mapa de Google Maps. Google puede instalar sus propias cookies, por eso el mapa solo se carga cuando tú lo autorizas. Puedes consultar su política en policies.google.com/privacy.
+## Enlaces externos
+El botón Cómo llegar abre Google Maps, y otros enlaces llevan a WhatsApp o Instagram. Al abrirlos se aplican las políticas de esos servicios.
 
 ## Cómo borrar estos datos
-Puedes retirar tu autorización con el botón de esta página o borrar los datos del sitio desde los ajustes de tu navegador.`,
+Puedes borrar los datos del sitio desde los ajustes de tu navegador.`,
 } as const
 export type ContentKey = keyof typeof DEFAULTS
 

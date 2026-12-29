@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, CircleCheck, Clock, Lock, Map as MapIcon, MapPin, Navigation, Network, SearchX, Ticket } from 'lucide-react'
+import { ArrowLeft, CalendarDays, CircleCheck, Clock, Lock, MapPin, Navigation, Network, SearchX, Ticket } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BracketTree } from '@/components/Bracket'
@@ -15,7 +15,6 @@ const TABS = [{ id: 'informacion', label: 'Información' }, { id: 'inscripcion',
 const placesText = (n: number) => (n === 0 ? 'Completo' : n === 1 ? 'Queda 1 plaza' : `Quedan ${n} plazas`)
 
 function Info({ t }: { t: Tournament }) {
-  const [map, setMap] = useState(() => localStorage.getItem('levex-mapa') === '1')
   const place = encodeURIComponent([t.club, t.address].filter(Boolean).join(', '))
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -25,6 +24,7 @@ function Info({ t }: { t: Tournament }) {
           {([[MapPin, 'Dirección', t.address || 'Por confirmar'], [CalendarDays, 'Fecha', dateText(t.event_date)], [Ticket, 'Precio', priceText(t)]] as const).map(([Icon, k, v]) => (
             <div key={k} className="flex gap-4"><Icon className="mt-0.5 size-6 shrink-0 text-lime" aria-hidden /><div><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div></div>))}
         </dl>
+        {t.address && <a className={btn('primary', 'mt-7 w-full md:w-auto')} href={`https://www.google.com/maps/dir/?api=1&destination=${place}`} target="_blank" rel="noopener noreferrer"><Navigation className="size-5" aria-hidden />Cómo llegar</a>}
       </section>
       <section className="card p-6 md:p-8">
         <h2 className="text-2xl">Horarios y plazas</h2>
@@ -36,14 +36,6 @@ function Info({ t }: { t: Tournament }) {
             </li>))}
         </ul> : <p className="mt-4 text-muted">Por confirmar</p>}
       </section>
-      {t.address && <section className="card overflow-hidden lg:col-span-2">
-        {map ? <iframe title={`Mapa de ${t.club}`} src={`https://www.google.com/maps?q=${place}&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-80 w-full border-0" />
-          : <div className="flex flex-col items-center gap-4 px-6 py-12 text-center"><MapIcon className="size-10 text-lime" strokeWidth={1.5} aria-hidden />
-              <p className="max-w-md text-muted">Al mostrar el mapa, Google puede instalar cookies en tu dispositivo. <Link to="/cookies" className="text-white underline">Más información</Link></p>
-              <Button variant="ghost" onClick={() => { localStorage.setItem('levex-mapa', '1'); setMap(true) }}>Mostrar mapa</Button></div>}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line p-5"><p className="font-semibold">{t.address}</p>
-          <a className={btn()} href={`https://www.google.com/maps/dir/?api=1&destination=${place}`} target="_blank" rel="noopener noreferrer"><Navigation className="size-5" aria-hidden />Cómo llegar</a></div>
-      </section>}
     </div>
   )
 }
