@@ -1,6 +1,6 @@
 import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { run, supabase } from './supabase'
-import type { Brackets, Category, Finalists, HomeData, PlayerProfile, PlayerRow, RankingRow, Reviews, Site, Sponsor, Tournament } from './domain'
+import type { Brackets, Category, Finalists, PlayerProfile, PlayerRow, RankingRow, Reviews, Site, Sponsor, Tournament } from './domain'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,11 +21,10 @@ export function useSite() {
 export const useTournaments = () => useQuery({ queryKey: ['tournaments'], queryFn: () => rpc<Tournament[]>('get_tournaments') })
 export const useRanking = (c: Category) => useQuery({ queryKey: ['ranking', c], queryFn: () => rpc<RankingRow[]>('get_ranking', { p_category: c }) })
 export const useFinalists = () => useQuery({ queryKey: ['finals'], queryFn: () => rpc<Finalists>('get_finalists') })
-export const useHome = () => useQuery({ queryKey: ['home'], queryFn: () => rpc<HomeData>('get_home') })
 export const usePlayers = () => useQuery({ queryKey: ['players'], queryFn: () => rpc<PlayerRow[]>('get_players') })
 export const usePlayer = (key: string) => useQuery({ queryKey: ['players', key], queryFn: async () => (await rpc<PlayerProfile>('get_player', { p_key: key })) ?? null })
 /** Datos públicos que cambian con cada tema. */
-export const PUBLIC_RELATED: Record<string, string[]> = { brackets: ['home', 'players', 'ranking'], ranking: ['home', 'players'], tournaments: ['home', 'players', 'brackets'] }
+export const PUBLIC_RELATED: Record<string, string[]> = { brackets: ['players', 'ranking'], ranking: ['players'], tournaments: ['players', 'brackets'] }
 export const useBrackets = (id: string) => useQuery({ queryKey: ['brackets', id], enabled: !!id, queryFn: () => rpc<Brackets>('get_brackets', { p_tournament: id }) })
 export const useSponsors = () => useQuery({ queryKey: ['sponsors'], queryFn: () => rpc<Sponsor[]>('get_sponsors') })
 export const REVIEWS_PAGE = 9

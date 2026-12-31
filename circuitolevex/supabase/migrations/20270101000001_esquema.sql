@@ -964,23 +964,6 @@ language sql stable security definer set search_path = '' as $$
   where r.category = p_category and r.position <= r.visible_count
 $$;
 
--- Resumen de la portada.
-create function public.get_home() returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object(
-    'pairs', (select count(*) from public.registrations where status = 'activa'),
-    'matches_played', (select count(*) from private.public_matches where winner is not null),
-    'upcoming', coalesce((select jsonb_agg(private.match_json(m) order by m.event_date nulls last, m.match_time nulls last, m.sort_order, m.round, m.slot) from (
-      select * from private.public_matches where winner is null and coalesce(event_date, private.today()) >= private.today()
-      order by event_date nulls last, match_time nulls last, sort_order, round, slot limit 6) m), '[]'::jsonb),
-    'results', coalesce((select jsonb_agg(private.match_json(m) order by m.decided_at desc nulls last, m.round desc, m.slot) from (
-      select * from private.public_matches where winner is not null
-      order by decided_at desc nulls last, round desc, slot limit 6) m), '[]'::jsonb),
-    'leaders', coalesce((select jsonb_object_agg(category, top) from (
-      select category, jsonb_agg(jsonb_build_object('position', position, 'name', name, 'key', key, 'points', points) order by position) as top
-      from private.ranking_positions where position <= least(visible_count, 3) group by category) x), '{}'::jsonb))
-$$;
-
 create function private.public_players() returns table (key text, name text, wins bigint, losses bigint, categories public.category[], best jsonb)
 language sql stable security definer set search_path = '' as $$
   with r as (select * from private.ranking_positions where position <= visible_count),
@@ -1193,7 +1176,7 @@ grant select, update (match_time, score) on public.matches to authenticated;
 
 grant execute on function
   public.session_key(text, text),
-  public.get_site(), public.get_home(), public.get_players(), public.get_player(text), public.get_tournaments(), public.get_ranking(public.category), public.get_finalists(),
+  public.get_site(), public.get_players(), public.get_player(text), public.get_tournaments(), public.get_ranking(public.category), public.get_finalists(),
   public.get_brackets(uuid), public.get_reviews(integer, integer), public.get_sponsors(),
   public.submit_registration(uuid, public.category, text, text, text, text, boolean, text),
   public.submit_review(text, text, integer, text, text, text)

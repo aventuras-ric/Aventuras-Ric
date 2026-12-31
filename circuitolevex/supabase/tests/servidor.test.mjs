@@ -254,7 +254,7 @@ test('fase de grupos: reparto, todos contra todos y fase final', async () => {
   for (const f of ['admin_generate_final', 'admin_swap_groups', 'admin_set_group_order']) fails(await anon.rpc(f, f === 'admin_swap_groups' ? { p_entry_a: a.id, p_entry_b: b.id } : f === 'admin_generate_final' ? { p_bracket: id, p_entries: [] } : { p_bracket: id, p_group: 1, p_entries: [] }))
 })
 
-test('portada y perfiles: solo datos publicados, bien contados', async () => {
+test('perfiles: solo datos publicados, bien contados', async () => {
   const base = ok(await admin.from('tournaments').select('*').eq('id', ts[2].id).single())
   const t = ok(await admin.rpc('admin_save_tournament', { p: { ...base, id: '', club: 'Perfiles', prizes: 'Trofeo', categories: [{ category: 'masculino_diamante', capacity: 8, start_time: '09:00' }] } }))
   ok(await admin.from('registrations').insert(['Ana', 'Bea', 'Cruz', 'Dora'].map((n) => ({ tournament_id: t, category: 'masculino_diamante', player1: `${n} Perfil`, player2: `${n} Pareja`, phone: '600000000', email: 'a@b.es', price_cents: 0, price_type: 'pareja', source: 'manual' }))))
@@ -266,18 +266,16 @@ test('portada y perfiles: solo datos publicados, bien contados', async () => {
   assert.equal(pub.pairs, 4); assert.equal(pub.categories[0].pairs, 4); assert.equal(pub.prizes, 'Trofeo')
   const mine = async () => ok(await anon.rpc('get_players')).filter((p) => / Perfil$/.test(p.name))
   assert.deepEqual(await mine(), [], 'sin publicar no hay perfiles')
-  assert.ok(!JSON.stringify(ok(await anon.rpc('get_home'))).includes('Perfil'))
   assert.equal((await anon.rpc('get_player', { p_key: 'ana perfil' })).data, null)
   ok(await admin.from('brackets').update({ published: true }).eq('id', id).select('id').single())
   assert.equal((await mine()).length, 4)
   assert.deepEqual((await mine()).map((p) => [p.wins, p.losses].join()).sort(), ['0,0', '0,0', '0,1', '1,0'])
-  const home = ok(await anon.rpc('get_home'))
-  const r = home.results[0]
-  assert.equal(r.club, 'Perfiles'); assert.equal(r.score, '6-4 6-3'); assert.ok(home.results.every((x) => x.winner)); assert.ok(home.upcoming.every((x) => !x.winner))
-  const winner = ok(await anon.rpc('get_player', { p_key: r.pair1[0].toLowerCase() }))
+  const winner = ok(await anon.rpc('get_player', { p_key: (await mine()).find((p) => p.wins).key }))
+  const r = winner.matches.find((x) => x.winner)
+  assert.equal(r.club, 'Perfiles'); assert.equal(r.score, '6-4 6-3')
   assert.equal(winner.wins, 1); assert.equal(winner.history.length, 1); assert.equal(winner.history[0].partner, r.pair1[1])
   assert.ok(winner.matches.length >= 1)
-  assert.doesNotMatch(JSON.stringify([home, winner, ok(await anon.rpc('get_players'))]), /600000000|a@b\.es/)
+  assert.doesNotMatch(JSON.stringify([winner, ok(await anon.rpc('get_players'))]), /600000000|a@b\.es/)
   // Evolución: hoy se compara con la clasificación guardada antes del primer cambio
   const three = ok(await admin.from('ranking_players').insert(['Ana Perfil', 'Bea Perfil', 'Cruz Perfil'].map((name, i) => ({ category: 'masculino_diamante', name, points: 30 - i * 10 }))).select())
   const rank = async () => ok(await anon.rpc('get_ranking', { p_category: 'masculino_diamante' }))

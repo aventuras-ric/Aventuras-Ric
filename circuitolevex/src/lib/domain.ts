@@ -38,7 +38,6 @@ export interface FeedMatch {
   id: string; tournament_id: string; club: string; event_date: string | null; category: Category; size: number; round: number; slot: number
   group: number | null; matchday: number | null; time: string | null; score: string; winner: 1 | 2 | null; pair1: [string, string]; pair2: [string, string]
 }
-export interface HomeData { pairs: number; matches_played: number; upcoming: FeedMatch[]; results: FeedMatch[]; leaders: Partial<Record<Category, Leader[]>> }
 export interface PlayerRow { key: string; name: string; wins: number; losses: number; categories: Category[]; best: { category: Category; position: number; points: number } | null }
 export interface PlayerProfile extends PlayerRow {
   rankings: { category: Category; position: number; points: number }[]
