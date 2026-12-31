@@ -26,12 +26,25 @@ export interface Settings {
   legal_name: string; legal_id: string; legal_address: string; legal_email: string
 }
 export interface Site { settings: Settings; content: Record<string, string> }
-export interface TournamentCategory { category: Category; start_time: string | null; places_left: number }
+export interface TournamentCategory { category: Category; start_time: string | null; places_left: number; pairs: number }
 export interface Tournament {
   id: string; club: string; address: string; province: string; photo_url: string | null; event_date: string | null
-  price_cents: number; price_type: PriceType; status: Status; categories: TournamentCategory[]
+  price_cents: number; price_type: PriceType; status: Status; prizes: string; pairs: number; categories: TournamentCategory[]
 }
-export interface RankingRow { position: number; name: string; points: number }
+export interface Leader { position: number; name: string; key: string; points: number }
+/** change: puestos ganados o perdidos desde la clasificación anterior. */
+export interface RankingRow extends Leader { wins: number; losses: number; change: number | null; is_new: boolean; has_history: boolean }
+export interface FeedMatch {
+  id: string; tournament_id: string; club: string; event_date: string | null; category: Category; size: number; round: number; slot: number
+  group: number | null; matchday: number | null; time: string | null; score: string; winner: 1 | 2 | null; pair1: [string, string]; pair2: [string, string]
+}
+export interface HomeData { pairs: number; matches_played: number; upcoming: FeedMatch[]; results: FeedMatch[]; leaders: Partial<Record<Category, Leader[]>> }
+export interface PlayerRow { key: string; name: string; wins: number; losses: number; categories: Category[]; best: { category: Category; position: number; points: number } | null }
+export interface PlayerProfile extends PlayerRow {
+  rankings: { category: Category; position: number; points: number }[]
+  history: { tournament_id: string; club: string; event_date: string | null; category: Category; partner: string; wins: number; losses: number }[]
+  matches: FeedMatch[]
+}
 export type Finalists = Partial<Record<Category, { player1: string; player2: string }[]>>
 export interface Match {
   round: number; slot: number; group: number | null; matchday: number | null; key1: string | null; key2: string | null; is_bye: boolean; winner: 1 | 2 | null; time: string | null; score: string
@@ -61,3 +74,15 @@ export const hour = (t: string | null) => (t ? t.slice(0, 5).replace(/^0/, '') :
 /** Nombre de la ronda según los partidos que tiene. */
 export const roundName = (matches: number) =>
   ({ 1: 'Final', 2: 'Semifinal', 4: 'Cuartos', 8: 'Octavos', 16: 'Dieciseisavos', 32: 'Treintaidosavos' })[matches] ?? `Ronda de ${matches * 2}`
+
+/** Ronda o jornada de un partido, con las palabras de siempre. */
+export const stageName = (m: { round: number; size: number; matchday: number | null }) => (m.round ? roundName(m.size >> m.round) : `Jornada ${m.matchday}`)
+export const playerPath = (key: string) => `/jugadores/${encodeURIComponent(key.replaceAll(' ', '-'))}`
+/** Misma normalización que el servidor para identificar a un jugador por su nombre. */
+export const playerKey = (name: string) => norm(name).replace(/[·'’.-]/g, ' ').replace(/\s+/g, ' ').trim()
+/** "6-4 6-3" como sets separados. null si el resultado no tiene ese formato. */
+export function parseSets(score: string): [string, string][] | null {
+  const re = /(\d+)\s*[-/]\s*(\d+)(?:\s*\(\d+\))?/g
+  const sets = [...score.matchAll(re)].map((m) => [m[1], m[2]] as [string, string])
+  return sets.length && !score.replace(re, '').replace(/[\s,;|]/g, '') ? sets : null
+}

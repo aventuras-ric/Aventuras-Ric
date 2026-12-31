@@ -1,47 +1,44 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, CircleCheck, Clock, Lock, MapPin, Navigation, Network, SearchX, Ticket } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, CircleCheck, Clock, Lock, MapPin, Navigation, Network, SearchX, Ticket, Trophy, UsersRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BracketTree } from '@/components/Bracket'
 import { GroupStage } from '@/components/Groups'
-import { btn, Button, Chips, cx, Empty, Field, Honeypot, Photo, Query } from '@/components/ui'
+import { btn, Button, Chips, cx, Empty, Field, Honeypot, Occupancy, Photo, Query, Reveal, Skeleton } from '@/components/ui'
 import { errorText, queryClient, submitRegistration, useBrackets, useTournaments, type RegistrationSummary } from '@/lib/api'
 import { useFormGuard, useMeta } from '@/lib/app'
 import { useClubPhoto, useContent } from '@/lib/content'
 import { CATEGORIES, catLabel, dateText, hour, priceText, STATUS, type Category, type PublicBracket, type Tournament } from '@/lib/domain'
-import { StatusTag } from './Tournaments'
+import { pairsText, StatusTag } from '@/components/TournamentCard'
 
 const TABS = [{ id: 'informacion', label: 'Información' }, { id: 'inscripcion', label: 'Inscripción' }, { id: 'cuadro', label: 'Cuadro' }] as const
 const placesText = (n: number) => (n === 0 ? 'Completo' : n === 1 ? 'Queda 1 plaza' : `Quedan ${n} plazas`)
 
-function Info({ t }: { t: Tournament }) {
-  const place = encodeURIComponent([t.club, t.address].filter(Boolean).join(', '))
+function Info({ t, onPick }: { t: Tournament; onPick: (c: Category) => void }) {
+  const open = t.status === 'abierta'
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <section className="card p-6 md:p-8">
-        <h2 className="text-2xl">Datos del torneo</h2>
-        <dl className="mt-5 space-y-5">
-          {([[MapPin, 'Dirección', t.address || 'Por confirmar'], [CalendarDays, 'Fecha', dateText(t.event_date)], [Ticket, 'Precio', priceText(t)]] as const).map(([Icon, k, v]) => (
-            <div key={k} className="flex gap-4"><Icon className="mt-0.5 size-6 shrink-0 text-lime" aria-hidden /><div><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div></div>))}
-        </dl>
-        {t.address && <a className={btn('primary', 'mt-7 w-full md:w-auto')} href={`https://www.google.com/maps/dir/?api=1&destination=${place}`} target="_blank" rel="noopener noreferrer"><Navigation className="size-5" aria-hidden />Cómo llegar</a>}
+    <div className="space-y-14">
+      <section>
+        <h2 className="mb-5 text-4xl md:text-5xl">Categorías</h2>
+        {t.categories.length ? <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {t.categories.map((c, i) => {
+            const can = open && c.places_left > 0
+            const body = <>
+              <div className="flex items-start justify-between gap-3"><h3 className="text-[1.75rem]">{catLabel(c.category)}</h3><span className="num flex items-center gap-1.5 text-2xl text-lime"><Clock className="size-4" aria-hidden />{hour(c.start_time)}</span></div>
+              <div className="mt-6"><Occupancy pairs={c.pairs} left={c.places_left} /><p className="mt-3 flex justify-between gap-3 text-[13px]"><span className="text-muted">{pairsText(c.pairs)}</span><span className={cx('font-bold', c.places_left ? 'text-white' : 'text-muted')}>{placesText(c.places_left)}</span></p></div>
+              {can && <span className="mt-4 flex items-center gap-2 text-sm font-bold text-lime">Inscribirse<ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>}
+            </>
+            return <Reveal as="li" key={c.category} delay={(i % 3) * 60}>{can ? <button type="button" onClick={() => onPick(c.category)} className="card card-hover group block h-full w-full p-5 text-left">{body}</button> : <div className="card h-full p-5">{body}</div>}</Reveal>
+          })}
+        </ul> : <p className="text-muted">Por confirmar</p>}
       </section>
-      <section className="card p-6 md:p-8">
-        <h2 className="text-2xl">Horarios y plazas</h2>
-        {t.categories.length ? <ul className="mt-3 divide-y divide-line">
-          {t.categories.map((c) => (
-            <li key={c.category} className="flex items-center justify-between gap-3 py-3">
-              <div><p className="font-semibold">{catLabel(c.category)}</p><p className="flex items-center gap-1.5 text-sm text-muted"><Clock className="size-3.5" aria-hidden />{hour(c.start_time)}</p></div>
-              <p className={cx('shrink-0 text-sm font-bold', c.places_left ? 'text-lime' : 'text-muted')}>{placesText(c.places_left)}</p>
-            </li>))}
-        </ul> : <p className="mt-4 text-muted">Por confirmar</p>}
-      </section>
+      {t.prizes && <Reveal><section className="card relative overflow-hidden border-lime/40 p-6 md:p-10"><div aria-hidden className="hatch slant absolute inset-y-0 right-0 w-1/3 text-lime/15" /><Trophy className="size-9 text-lime" strokeWidth={1.75} aria-hidden /><h2 className="mt-4 text-4xl md:text-5xl">Premios</h2><p className="relative mt-4 max-w-2xl whitespace-pre-line text-lg">{t.prizes}</p></section></Reveal>}
     </div>
   )
 }
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/
-function RegistrationForm({ t }: { t: Tournament }) {
+function RegistrationForm({ t, preset }: { t: Tournament; preset?: Category }) {
   const { t: text } = useContent()
   const empty = { p1: '', p2: '', phone: '', email: '', cat: '' as Category | '', privacy: false, trap: '' }
   const [f, setF] = useState(empty)
@@ -54,13 +51,14 @@ function RegistrationForm({ t }: { t: Tournament }) {
     onSuccess: (r) => { setDone(r); setF(empty) },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['tournaments'] }),
   })
+  useEffect(() => { if (preset) { setF((x) => ({ ...x, cat: preset })); setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== 'cat'))) } }, [preset])
   useFormGuard(send.isPending || !!(f.p1 || f.p2 || f.phone || f.email))
   useEffect(() => { if (done) { doneRef.current?.focus(); scrollTo({ top: 0, behavior: 'smooth' }) } }, [done])
 
   if (done) return (
-    <section className="card enter mx-auto max-w-2xl border-lime/60 p-6 md:p-9">
+    <section className="card enter relative mx-auto max-w-2xl overflow-hidden border-lime/60 p-6 md:p-10">
       <CircleCheck className="size-12 text-lime" strokeWidth={1.5} aria-hidden />
-      <h2 ref={doneRef} tabIndex={-1} className="mt-4 text-3xl !outline-none">Inscripción recibida</h2>
+      <h2 ref={doneRef} tabIndex={-1} className="mt-4 text-5xl !outline-none">Inscripción recibida</h2>
       <p className="mt-3 text-muted">{text('torneos.pago')}</p>
       <dl className="mt-6 divide-y divide-line">
         {[['Torneo', done.club], ['Fecha', dateText(done.event_date)], ['Categoría', catLabel(done.category)], ['Hora de inicio', hour(done.start_time)], ['Pareja', `${done.player1} y ${done.player2}`], ['Teléfono', done.phone], ['Email', done.email], ['Precio', priceText(done)]].map(([k, v]) =>
@@ -90,8 +88,9 @@ function RegistrationForm({ t }: { t: Tournament }) {
     send.mutate()
   }
   return (
-    <form ref={form} onSubmit={submit} noValidate className="card relative mx-auto max-w-2xl space-y-5 p-6 md:p-9">
-      <h2 className="text-2xl leading-snug">Inscripción para: <span className="text-lime">{t.club}</span><span className="mt-2 block text-base font-semibold tracking-normal text-muted">{dateText(t.event_date)}</span></h2>
+    <form ref={form} onSubmit={submit} noValidate className="card relative mx-auto max-w-2xl space-y-5 overflow-hidden p-6 pt-9 md:p-10">
+      <div aria-hidden className="hatch absolute inset-x-0 top-0 h-3 text-lime" />
+      <h2 className="text-4xl">Inscripción para: <span className="text-lime">{t.club}</span><span className="mt-3 block font-sans text-base font-semibold normal-case tracking-normal text-muted">{dateText(t.event_date)}</span></h2>
       <Field label="Nombre y apellidos del jugador 1" error={errors.p1}><input value={f.p1} maxLength={100} autoComplete="name" onChange={(e) => set({ p1: e.target.value })} /></Field>
       <Field label="Nombre y apellidos del jugador 2" error={errors.p2}><input value={f.p2} maxLength={100} autoComplete="off" onChange={(e) => set({ p2: e.target.value })} /></Field>
       <div className="grid gap-5 md:grid-cols-2">
@@ -108,7 +107,7 @@ function RegistrationForm({ t }: { t: Tournament }) {
         {errors.privacy && <p className="text-sm text-danger">{errors.privacy}</p>}
       </div>
       <Honeypot value={f.trap} onChange={(trap) => setF({ ...f, trap })} />
-      <div className="rounded-2xl bg-black/35 p-4 text-sm text-muted"><strong className="block text-base text-white">{priceText(t)}</strong>{text('torneos.pago')}</div>
+      <div className="rounded-2xl bg-black/35 p-4 text-sm text-muted"><strong className="num mb-1.5 block text-3xl text-white">{priceText(t)}</strong>{text('torneos.pago')}</div>
       <div aria-live="assertive">{send.isError && <p className="font-semibold text-danger">{errorText(send.error)}</p>}</div>
       <Button type="submit" loading={send.isPending} className="w-full">Enviar inscripción</Button>
     </form>
@@ -130,7 +129,8 @@ function Phases({ b }: { b: PublicBracket }) {
 function BracketTab({ t }: { t: Tournament }) {
   const q = useBrackets(t.id)
   const cats = CATEGORIES.filter((c) => t.categories.some((x) => x.category === c.id))
-  const [picked, setPicked] = useState<Category>()
+  const [params] = useSearchParams()
+  const [picked, setPicked] = useState(cats.find((c) => c.id === params.get('categoria'))?.id)
   return <Query q={q}>{(data) => {
     const cat = picked ?? cats.find((c) => data[c.id])?.id ?? cats[0]?.id
     if (!cat) return <Empty icon={Network} title="Próximamente" />
@@ -155,24 +155,38 @@ function Detail({ t, index }: { t: Tournament; index: number }) {
     const next = TABS[(TABS.findIndex((x) => x.id === tab) + d + 3) % 3].id
     select(next); document.getElementById('tab-' + next)?.focus()
   }
+  const [preset, setPreset] = useState<Category>()
+  const place = encodeURIComponent([t.club, t.address].filter(Boolean).join(', '))
+  const facts: [LucideIcon, string, string][] = [[CalendarDays, 'Fecha', dateText(t.event_date)], [MapPin, 'Dirección', t.address || 'Por confirmar'], [Ticket, 'Precio', priceText(t)], [UsersRound, 'Parejas', pairsText(t.pairs)]]
   return <>
-    <div className="relative overflow-hidden">
+    <div className="relative -mt-[calc(4rem+env(safe-area-inset-top))] overflow-hidden lg:-mt-20">
       <Photo src={photo(t, index)} alt="" eager sizes="100vw" className="hero-img absolute inset-0 size-full" />
-      <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/60 to-bg/30" />
-      <div className="page relative flex min-h-[320px] flex-col justify-between pb-8 pt-5 md:min-h-[400px]">
-        <Link to="/torneos" className="inline-flex min-h-11 items-center gap-2 self-start font-semibold hover:text-lime"><ArrowLeft className="size-5" aria-hidden />Torneos</Link>
-        <div className="hero-item"><StatusTag status={t.status} /><h1 className="mt-4 max-w-4xl text-4xl md:text-6xl">{t.club}</h1>{t.province && <p className="mt-3 text-muted">{t.province}</p>}</div>
+      <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/60 to-bg/45" />
+      <div className="page relative flex min-h-[520px] flex-col justify-between pb-8 pt-[calc(4.75rem+env(safe-area-inset-top))] md:min-h-[600px] lg:pt-28">
+        <Link to="/torneos" className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold transition-colors hover:text-lime"><ArrowLeft className="size-5" aria-hidden />Torneos</Link>
+        <div className="hero-item"><StatusTag status={t.status} /><h1 className="mt-5 max-w-5xl text-[clamp(3.4rem,14vw,8.5rem)] leading-[.86]">{t.club}</h1>{t.province && <p className="mt-4 text-lg text-[#d6d6d6]">{t.province}</p>}
+          <div className="mt-7 flex flex-wrap gap-3">
+            {t.status === 'abierta' && <button type="button" className={btn('primary', 'min-h-14 px-8 text-base')} onClick={() => { select('inscripcion'); document.getElementById('apartados')?.scrollIntoView({ behavior: 'smooth' }) }}>Inscribirse<ArrowRight className="size-5" aria-hidden /></button>}
+            {t.address && <a className={btn('ghost', 'min-h-14 px-7 text-base backdrop-blur')} href={`https://www.google.com/maps/dir/?api=1&destination=${place}`} target="_blank" rel="noopener noreferrer"><Navigation className="size-5 text-lime" aria-hidden />Cómo llegar</a>}
+          </div>
+        </div>
       </div>
     </div>
     <div className="page">
-      <div role="tablist" aria-label="Apartados del torneo" onKeyDown={keys} className="mb-7 grid grid-cols-3 gap-1.5 rounded-full border border-line bg-card p-1.5 md:inline-grid md:min-w-[480px]">
-        {TABS.map((x) => <button key={x.id} id={'tab-' + x.id} role="tab" type="button" aria-selected={tab === x.id} aria-controls="panel-torneo" tabIndex={tab === x.id ? 0 : -1} onClick={() => select(x.id)}
-          className={cx('min-h-11 rounded-full px-1 text-[13px] font-bold transition-colors md:text-base', tab === x.id ? 'bg-lime text-black' : 'text-muted hover:text-white')}>{x.label}</button>)}
+      <dl className="grid gap-px overflow-hidden rounded-card border border-line bg-line md:grid-cols-2 lg:grid-cols-4">
+        {facts.map(([Icon, k, v]) => <div key={k} className="flex items-start gap-4 bg-[#181818] p-5"><Icon className="mt-0.5 size-6 shrink-0 text-lime" strokeWidth={1.75} aria-hidden /><div className="min-w-0"><dt className="text-xs text-muted">{k}</dt><dd className="mt-1 font-bold leading-snug">{v}</dd></div></div>)}
+      </dl>
+      <div id="apartados" className="sticky top-[calc(4rem+env(safe-area-inset-top)+8px)] z-20 my-8 scroll-mt-20 lg:top-[88px]">
+        <div role="tablist" aria-label="Apartados del torneo" onKeyDown={keys} className="glass relative grid grid-cols-3 rounded-full border border-white/12 p-1.5 shadow-[0_18px_36px_-18px_#000] md:max-w-xl">
+          <span aria-hidden className="absolute inset-y-1.5 left-1.5 w-[calc((100%-12px)/3)] rounded-full bg-lime transition-transform duration-300 ease-out" style={{ transform: `translateX(${TABS.findIndex((x) => x.id === tab) * 100}%)` }} />
+          {TABS.map((x) => <button key={x.id} id={'tab-' + x.id} role="tab" type="button" aria-selected={tab === x.id} aria-controls="panel-torneo" tabIndex={tab === x.id ? 0 : -1} onClick={() => select(x.id)}
+            className={cx('relative min-h-11 rounded-full px-1 text-[13px] font-bold transition-colors md:text-base', tab === x.id ? 'text-black' : 'text-[#c4c4c4] hover:text-white')}>{x.label}</button>)}
+        </div>
       </div>
       <div id="panel-torneo" role="tabpanel" aria-labelledby={'tab-' + tab}>
-        <div hidden={tab !== 'informacion'}><Info t={t} /></div>
+        <div hidden={tab !== 'informacion'}><Info t={t} onPick={(c) => { setPreset(c); select('inscripcion'); document.getElementById('apartados')?.scrollIntoView({ behavior: 'smooth' }) }} /></div>
         {/* Se mantiene montado para no perder lo escrito al cambiar de pestaña */}
-        <div hidden={tab !== 'inscripcion'}><RegistrationForm t={t} /></div>
+        <div hidden={tab !== 'inscripcion'}><RegistrationForm t={t} preset={preset} /></div>
         {tab === 'cuadro' && <BracketTab t={t} />}
       </div>
     </div>
@@ -182,8 +196,8 @@ function Detail({ t, index }: { t: Tournament; index: number }) {
 export function TournamentPage() {
   const { id } = useParams()
   const q = useTournaments()
-  return <Query q={q}>{(all) => {
+  return <Query q={q} skeleton={<div className="page pt-8"><Skeleton rows={3} className="h-52" /></div>}>{(all) => {
     const t = all.find((x) => x.id === id)
-    return t ? <Detail t={t} index={all.indexOf(t)} /> : <div className="page pt-16"><Empty icon={SearchX} title="Torneo no encontrado"><p>Puede que ya no esté disponible.</p><Link to="/torneos" className={btn('primary', 'mt-6')}>Ver torneos</Link></Empty></div>
+    return t ? <Detail t={t} index={all.indexOf(t)} /> : <div className="page pt-16"><h1 className="sr-only">Torneo</h1><Empty icon={SearchX} title="Torneo no encontrado"><p>Puede que ya no esté disponible.</p><Link to="/torneos" className={btn('primary', 'mt-6')}>Ver torneos</Link></Empty></div>
   }}</Query>
 }

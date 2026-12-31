@@ -36,10 +36,17 @@ export const DEFAULTS = {
 
   'ranking.titulo': 'Ranking',
   'ranking.texto': 'Clasificación individual de la temporada {temporada}.',
+  'ranking.imagen': '/img/jugadores.webp',
   'ranking.vacio': 'La clasificación arranca con los primeros partidos. Muy pronto verás aquí a los protagonistas de esta categoría.',
+
+  'jugadores.titulo': 'Jugadores',
+  'jugadores.texto': 'Perfiles, resultados e historial de quienes compiten en el circuito.',
+  'jugadores.imagen': '/img/portada.webp',
+  'jugadores.vacio': 'Los perfiles aparecerán con los primeros cuadros y rankings.',
 
   'resenas.titulo': 'Reseñas',
   'resenas.texto': 'Cuéntanos cómo ha sido tu experiencia en el circuito.',
+  'resenas.imagen': '/img/comunidad.webp',
   'resenas.vacio': 'Sé el primero en dejar tu reseña',
   'resenas.aviso': 'Las reseñas las escriben los propios usuarios. Las revisamos antes de publicarlas, pero no están verificadas.',
 
@@ -90,7 +97,7 @@ Para gestionar la inscripción, contactar con la pareja, organizar los cuadros y
 El consentimiento que se presta al enviar cada formulario y la gestión de la inscripción solicitada. Si inscribes a otra persona, debes contar con su permiso para facilitar sus datos.
 
 ## Qué se publica
-Los nombres de los jugadores pueden aparecer en los cuadros, en el ranking y en la lista de clasificados. El teléfono y el correo electrónico nunca se publican.
+Los nombres de los jugadores pueden aparecer en los cuadros, en el ranking, en la lista de clasificados y en un perfil deportivo con sus resultados. El teléfono y el correo electrónico nunca se publican.
 
 ## Conservación
 Conservamos los datos de inscripción mientras sean necesarios para gestionar la temporada y durante los plazos que exija la ley.
@@ -123,9 +130,9 @@ export function useContent() {
   return { t: (key: ContentKey) => fill(site.content[key] ?? DEFAULTS[key], site), s: site.settings }
 }
 
-const CLUB_PHOTOS = ['/img/club-1.webp', '/img/club-2.webp', '/img/club-3.webp', '/img/club-4.webp']
+const CLUB_PHOTOS = ['/img/club-1.webp', '/img/club-2.webp', '/img/club-3.webp', '/img/club-4.webp', '/img/club-5.webp', '/img/club-6.webp']
 export function useClubPhoto() {
   const { t } = useContent()
   // Según su posición en la lista, para que las tarjetas vecinas no repitan foto
-  return (c: { photo_url: string | null }, i = 0) => c.photo_url || t('torneos.imagen') || CLUB_PHOTOS[(i + Math.floor(i / 4)) % CLUB_PHOTOS.length]
+  return (c: { photo_url: string | null }, i = 0) => c.photo_url || t('torneos.imagen') || CLUB_PHOTOS[i % CLUB_PHOTOS.length]
 }

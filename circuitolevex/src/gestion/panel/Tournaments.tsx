@@ -51,6 +51,7 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
           <Field label="Precio (€)" error={errors.price} hint="Las inscripciones ya recibidas conservan su precio."><input inputMode="decimal" value={d.price} onChange={(e) => set({ price: e.target.value })} /></Field>
           <Field label="El precio es"><select value={d.price_type} onChange={(e) => set({ price_type: e.target.value as PriceType })}><option value="pareja">Por pareja</option><option value="jugador">Por jugador</option></select></Field>
         </div>
+        <Field label="Premios (opcional)" hint="Si lo dejas vacío, no se muestra nada en la web."><textarea rows={3} maxLength={1000} value={d.prizes} onChange={(e) => set({ prizes: e.target.value })} /></Field>
         <fieldset>
           <legend className="text-lg font-extrabold">Plazas y horarios</legend>
           <p className="mb-3 mt-1 text-sm text-muted">Con 0 plazas, la categoría no aparece en el torneo.</p>
@@ -82,7 +83,7 @@ export function TournamentsAdmin() {
   const [edit, setEdit] = useState<Draft>()
   const cats = (f: (c: (typeof CATEGORIES)[number]) => { capacity: string; start_time: string }) => Object.fromEntries(CATEGORIES.map((c) => [c.id, f(c)])) as Draft['categories']
   const open = (t?: AdminTournament) => {
-    if (!t) return settings && setEdit({ id: '', club: '', address: '', province: '', photo_url: null, event_date: null, status: 'proximamente', price: eurosInput(settings.default_price_cents), price_type: settings.default_price_type, categories: cats((c) => ({ capacity: String(settings.default_capacity), start_time: c.time })) })
+    if (!t) return settings && setEdit({ id: '', club: '', address: '', province: '', photo_url: null, event_date: null, prizes: '', status: 'proximamente', price: eurosInput(settings.default_price_cents), price_type: settings.default_price_type, categories: cats((c) => ({ capacity: String(settings.default_capacity), start_time: c.time })) })
     const { price_cents, categories, sort_order: _s, ...rest } = t
     setEdit({ ...rest, price: eurosInput(price_cents), categories: cats((c) => { const x = categories.find((y) => y.category === c.id); return { capacity: String(x?.capacity ?? 0), start_time: x?.start_time?.slice(0, 5) ?? '' } }) })
   }

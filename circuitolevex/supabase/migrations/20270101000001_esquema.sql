@@ -123,6 +123,7 @@ create table public.tournaments (
   price_cents integer not null default 2500 check (price_cents >= 0),
   price_type public.price_type not null default 'pareja',
   status public.tournament_status not null default 'proximamente',
+  prizes text not null default '' check (length(prizes) <= 1000),
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
@@ -227,6 +228,7 @@ create table public.matches (
   winner smallint check (winner in (1, 2)),
   match_time time,
   score text not null default '' check (length(score) <= 60),
+  decided_at timestamptz,                          -- cuándo se marcó el ganador
   unique (bracket_id, round, slot)
 );
 
@@ -366,6 +368,48 @@ end $$;
 create trigger ranking_players_category before update on public.ranking_players
   for each row execute function private.lock_player_category();
 
+create function private.stamp_decision() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.winner is distinct from old.winner then new.decided_at := case when new.winner is null then null else now() end; end if;
+  return new;
+end $$;
+create trigger matches_decided before update on public.matches
+  for each row execute function private.stamp_decision();
+
+-- Evolución del ranking: antes del primer cambio de cada día se guarda la clasificación
+-- vigente, y la web compara la posición actual con esa.
+create view private.ranking_positions as
+  select p.id, p.category, p.name, private.norm(p.name) as key, p.points, c.visible_count,
+    row_number() over (partition by p.category order by
+      case when c.order_mode = 'manual' then p.manual_position end,
+      case when c.order_mode = 'puntos' then p.points end desc, p.name)::integer as position
+  from public.ranking_players p join public.ranking_config c using (category);
+
+create table private.ranking_previous (
+  category public.category not null,
+  player_id uuid not null,
+  position integer not null,
+  primary key (category, player_id)
+);
+create table private.ranking_snapshots (category public.category primary key, taken_on date not null);
+
+create function private.snapshot_ranking() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_category public.category := case when tg_op = 'DELETE' then old.category else new.category end;
+begin
+  insert into private.ranking_snapshots as s (category, taken_on) values (v_category, private.today())
+    on conflict (category) do update set taken_on = excluded.taken_on where s.taken_on < excluded.taken_on;
+  if found then
+    delete from private.ranking_previous where category = v_category;
+    insert into private.ranking_previous (category, player_id, position)
+      select category, id, position from private.ranking_positions where category = v_category;
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+create trigger ranking_snapshot before insert or update or delete on public.ranking_players
+  for each row execute function private.snapshot_ranking();
+
 -- Avisos de tiempo real
 create function private.bump(p_topic text, p_public boolean) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -487,7 +531,8 @@ begin
     event_date = nullif(p ->> 'event_date', '')::date,
     price_cents = (p ->> 'price_cents')::integer,
     price_type = (p ->> 'price_type')::public.price_type,
-    status = (p ->> 'status')::public.tournament_status
+    status = (p ->> 'status')::public.tournament_status,
+    prizes = btrim(coalesce(p ->> 'prizes', ''))
   where id = v_id;
   if not found then raise exception 'tournament_not_found'; end if;
   for c in select * from jsonb_array_elements(p -> 'categories') loop
@@ -504,8 +549,8 @@ language plpgsql security definer set search_path = '' as $$
 declare v_id uuid;
 begin
   perform private.assert_admin();
-  insert into public.tournaments (club, address, province, photo_url, price_cents, price_type, sort_order)
-    select left(club, 112) || ' (copia)', address, province, photo_url, price_cents, price_type,
+  insert into public.tournaments (club, address, province, photo_url, price_cents, price_type, prizes, sort_order)
+    select left(club, 112) || ' (copia)', address, province, photo_url, price_cents, price_type, prizes,
            (select max(sort_order) + 1 from public.tournaments)
     from public.tournaments where id = p_id returning id into v_id;
   if v_id is null then raise exception 'tournament_not_found'; end if;
@@ -847,35 +892,125 @@ $$;
 create function public.get_tournaments() returns jsonb
 language sql stable security definer set search_path = '' as $$
   with c as (
-    select tc.tournament_id, tc.category, tc.start_time, tc.capacity,
-      greatest(tc.capacity - (select count(*) from public.registrations r
-        where r.tournament_id = tc.tournament_id and r.category = tc.category and r.status = 'activa'), 0) as places_left
-    from public.tournament_categories tc where tc.capacity > 0
+    select tc.tournament_id, tc.category, tc.start_time, n.pairs, greatest(tc.capacity - n.pairs, 0) as places_left
+    from public.tournament_categories tc
+    cross join lateral (select count(*) as pairs from public.registrations r
+      where r.tournament_id = tc.tournament_id and r.category = tc.category and r.status = 'activa') n
+    where tc.capacity > 0
   )
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', t.id, 'club', t.club, 'address', t.address, 'province', t.province, 'photo_url', t.photo_url,
-    'event_date', t.event_date, 'price_cents', t.price_cents, 'price_type', t.price_type,
+    'event_date', t.event_date, 'price_cents', t.price_cents, 'price_type', t.price_type, 'prizes', t.prizes,
+    'pairs', (select coalesce(sum(c.pairs), 0) from c where c.tournament_id = t.id),
     'status', case
       when t.event_date < private.today() then 'finalizado'
       when t.status = 'abierta' and not exists (select 1 from c where c.tournament_id = t.id and c.places_left > 0) then 'completo'
       else t.status::text end,
-    'categories', coalesce((select jsonb_agg(jsonb_build_object(
-        'category', c.category, 'start_time', to_char(c.start_time, 'HH24:MI'), 'places_left', c.places_left)
+    'categories', coalesce((select jsonb_agg(jsonb_build_object('category', c.category,
+        'start_time', to_char(c.start_time, 'HH24:MI'), 'places_left', c.places_left, 'pairs', c.pairs)
         order by c.start_time nulls last, c.category)
       from c where c.tournament_id = t.id), '[]'::jsonb)
   ) order by t.sort_order, t.created_at), '[]'::jsonb) from public.tournaments t
 $$;
 
+-- Partidos que ya son públicos (cuadros y fases finales publicados). Todo lo que la web
+-- cuenta sobre partidos y jugadores sale de aquí, nunca de borradores ni de inscripciones.
+create view private.public_matches as
+  select m.id, b.tournament_id, t.club, t.event_date, t.sort_order, b.category, b.size, m.round, m.slot, m.group_no, m.matchday,
+    m.match_time, m.score, m.winner, m.decided_at,
+    e1.player1 as a1, e1.player2 as a2, e2.player1 as b1, e2.player2 as b2
+  from public.matches m
+  join public.brackets b on b.id = m.bracket_id and b.published and (m.round = 0 or b.final_published)
+  join public.tournaments t on t.id = b.tournament_id
+  join public.bracket_entries e1 on e1.id = m.entry1_id
+  join public.bracket_entries e2 on e2.id = m.entry2_id
+  where not m.is_bye;
+
+create function private.match_json(m private.public_matches) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', m.id, 'tournament_id', m.tournament_id, 'club', m.club, 'event_date', m.event_date,
+    'category', m.category, 'size', m.size, 'round', m.round, 'slot', m.slot, 'group', m.group_no, 'matchday', m.matchday,
+    'time', to_char(m.match_time, 'HH24:MI'), 'score', m.score, 'winner', m.winner,
+    'pair1', jsonb_build_array(m.a1, m.a2), 'pair2', jsonb_build_array(m.b1, m.b2))
+$$;
+
+-- Un registro por jugador y partido público.
+create view private.appearances as
+  select private.norm(p.name) as key, p.name, p.partner, p.side = m.winner as won, m.winner is not null as played, m.*
+  from private.public_matches m
+  cross join lateral (values (m.a1, m.a2, 1), (m.a2, m.a1, 1), (m.b1, m.b2, 2), (m.b2, m.b1, 2)) as p (name, partner, side);
+
+-- Parejas de los cuadros publicados, hayan jugado ya o no.
+create view private.public_entries as
+  select private.norm(p.name) as key, p.name, p.partner, b.tournament_id, t.club, t.event_date, t.sort_order, b.category
+  from public.brackets b
+  join public.tournaments t on t.id = b.tournament_id
+  join public.bracket_entries e on e.bracket_id = b.id
+  cross join lateral (values (e.player1, e.player2), (e.player2, e.player1)) as p (name, partner)
+  where b.published;
+
 create function public.get_ranking(p_category public.category) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('position', pos, 'name', name, 'points', points) order by pos), '[]'::jsonb)
-  from (
-    select p.name, p.points, c.visible_count, row_number() over (order by
-      case when c.order_mode = 'manual' then p.manual_position end,
-      case when c.order_mode = 'puntos' then p.points end desc, p.name) as pos
-    from public.ranking_players p join public.ranking_config c using (category)
-    where p.category = p_category
-  ) x where pos <= visible_count
+  select coalesce(jsonb_agg(jsonb_build_object('position', r.position, 'name', r.name, 'key', r.key, 'points', r.points,
+    'wins', w.wins, 'losses', w.losses,
+    -- Sin posición anterior visible: entra por primera vez en la lista
+    'change', case when v.position <= r.visible_count then v.position - r.position end,
+    'is_new', v.position is null or v.position > r.visible_count,
+    'has_history', exists (select 1 from private.ranking_previous x where x.category = p_category)) order by r.position), '[]'::jsonb)
+  from private.ranking_positions r
+  left join private.ranking_previous v on v.category = r.category and v.player_id = r.id
+  cross join lateral (select count(*) filter (where a.won) as wins, count(*) filter (where a.played and not a.won) as losses
+    from private.appearances a where a.key = r.key and a.category = r.category) w
+  where r.category = p_category and r.position <= r.visible_count
+$$;
+
+-- Resumen de la portada.
+create function public.get_home() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'pairs', (select count(*) from public.registrations where status = 'activa'),
+    'matches_played', (select count(*) from private.public_matches where winner is not null),
+    'upcoming', coalesce((select jsonb_agg(private.match_json(m) order by m.event_date nulls last, m.match_time nulls last, m.sort_order, m.round, m.slot) from (
+      select * from private.public_matches where winner is null and coalesce(event_date, private.today()) >= private.today()
+      order by event_date nulls last, match_time nulls last, sort_order, round, slot limit 6) m), '[]'::jsonb),
+    'results', coalesce((select jsonb_agg(private.match_json(m) order by m.decided_at desc nulls last, m.round desc, m.slot) from (
+      select * from private.public_matches where winner is not null
+      order by decided_at desc nulls last, round desc, slot limit 6) m), '[]'::jsonb),
+    'leaders', coalesce((select jsonb_object_agg(category, top) from (
+      select category, jsonb_agg(jsonb_build_object('position', position, 'name', name, 'key', key, 'points', points) order by position) as top
+      from private.ranking_positions where position <= least(visible_count, 3) group by category) x), '{}'::jsonb))
+$$;
+
+create function private.public_players() returns table (key text, name text, wins bigint, losses bigint, categories public.category[], best jsonb)
+language sql stable security definer set search_path = '' as $$
+  with r as (select * from private.ranking_positions where position <= visible_count),
+  k as (select r.key, r.name, r.category from r union all select e.key, e.name, e.category from private.public_entries e)
+  select k.key, min(k.name), coalesce(max(a.wins), 0), coalesce(max(a.losses), 0), array_agg(distinct k.category),
+    (select jsonb_build_object('category', r.category, 'position', r.position, 'points', r.points)
+      from r where r.key = k.key order by r.position, r.points desc limit 1)
+  from k left join (select x.key, count(*) filter (where won) as wins, count(*) filter (where played and not won) as losses
+    from private.appearances x group by x.key) a on a.key = k.key
+  group by k.key
+$$;
+
+create function public.get_players() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(to_jsonb(p) order by p.wins desc, p.name), '[]'::jsonb) from private.public_players() p
+$$;
+
+create function public.get_player(p_key text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select to_jsonb(p) || jsonb_build_object(
+    'rankings', coalesce((select jsonb_agg(jsonb_build_object('category', r.category, 'position', r.position, 'points', r.points) order by r.position)
+      from private.ranking_positions r where r.key = p.key and r.position <= r.visible_count), '[]'::jsonb),
+    'history', coalesce((select jsonb_agg(jsonb_build_object('tournament_id', e.tournament_id, 'club', e.club, 'event_date', e.event_date,
+        'category', e.category, 'partner', e.partner,
+        'wins', (select count(*) from private.appearances a where a.key = p.key and a.tournament_id = e.tournament_id and a.category = e.category and a.won),
+        'losses', (select count(*) from private.appearances a where a.key = p.key and a.tournament_id = e.tournament_id and a.category = e.category and a.played and not a.won))
+        order by e.event_date desc nulls last, e.sort_order) from private.public_entries e where e.key = p.key), '[]'::jsonb),
+    'matches', coalesce((select jsonb_agg(private.match_json(m) order by m.decided_at desc nulls first, m.round desc) from private.public_matches m
+      where m.id in (select a.id from private.appearances a where a.key = p.key)), '[]'::jsonb))
+  from private.public_players() p where p.key = p_key
 $$;
 
 create function public.get_finalists() returns jsonb
@@ -1040,6 +1175,8 @@ create policy lectura on public.signals for select to anon, authenticated using 
 alter table private.admins enable row level security;
 alter table private.rate_events enable row level security;
 alter table private.secrets enable row level security;
+alter table private.ranking_previous enable row level security;
+alter table private.ranking_snapshots enable row level security;
 
 grant select on public.signals to anon, authenticated;
 grant select on public.staff_signals to authenticated;
@@ -1056,7 +1193,7 @@ grant select, update (match_time, score) on public.matches to authenticated;
 
 grant execute on function
   public.session_key(text, text),
-  public.get_site(), public.get_tournaments(), public.get_ranking(public.category), public.get_finalists(),
+  public.get_site(), public.get_home(), public.get_players(), public.get_player(text), public.get_tournaments(), public.get_ranking(public.category), public.get_finalists(),
   public.get_brackets(uuid), public.get_reviews(integer, integer), public.get_sponsors(),
   public.submit_registration(uuid, public.category, text, text, text, text, boolean, text),
   public.submit_review(text, text, integer, text, text, text)

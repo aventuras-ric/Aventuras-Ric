@@ -12,5 +12,9 @@ Fotos de [Pexels](https://www.pexels.com/license/), con licencia de uso libre ta
 | `club-2` | https://www.pexels.com/photo/40775997/ |
 | `club-3` | https://www.pexels.com/photo/35646550/ |
 | `club-4` | https://www.pexels.com/photo/34079417/ |
+| `club-5` | https://www.pexels.com/photo/33226056/ |
+| `club-6` | https://www.pexels.com/photo/32897038/ |
+| `jugadores` | https://www.pexels.com/photo/40279411/ |
+| `comunidad` | https://www.pexels.com/photo/38223413/ |
 
 Las fotos de los clubes son genéricas y provisionales: no muestran las instalaciones reales.

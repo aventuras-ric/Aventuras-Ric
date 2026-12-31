@@ -37,7 +37,7 @@ function Frame({ onLeave }: { onLeave: () => void }) {
   const badge = (n: number) => n > 0 && <span className="ml-auto rounded-full bg-lime px-2.5 py-0.5 text-xs font-extrabold text-black" aria-label={`${n} sin revisar`}>{n}</span>
   const nav = (
     <nav aria-label="Panel"><ul className="space-y-1">
-      {MENU.map((m) => <li key={m.to}><NavLink to={`/gestion/${m.to}`} end={!m.to} onClick={() => setOpen(false)} className={({ isActive }) => cx('flex min-h-11 items-center gap-3 rounded-2xl px-4 text-[15px] font-semibold', isActive ? 'bg-white/10 text-lime' : 'text-muted hover:text-white')}>
+      {MENU.map((m) => <li key={m.to}><NavLink to={m.to ? `/gestion/${m.to}` : '/gestion'} end={!m.to} onClick={() => setOpen(false)} className={({ isActive }) => cx('flex min-h-11 items-center gap-3 rounded-2xl px-4 text-[15px] font-semibold', isActive ? 'bg-white/10 text-lime' : 'text-muted hover:text-white')}>
         <m.icon className="size-5 shrink-0" aria-hidden />{m.label}{m.to === 'inscripciones' && badge(fresh)}{m.to === 'resenas' && badge(waiting)}</NavLink></li>)}
       <li className="border-t border-line pt-2"><Link to="/" className="flex min-h-11 items-center gap-3 rounded-2xl px-4 text-[15px] font-semibold text-muted hover:text-white"><ExternalLink className="size-5" aria-hidden />Ver la web</Link></li>
       <li><button type="button" onClick={async () => { setOpen(false); if (await confirm({ title: 'Cerrar sesión', text: 'Tendrás que volver a introducir tu contraseña para entrar.', action: 'Cerrar sesión' })) onLeave() }} className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-4 text-[15px] font-semibold text-muted hover:text-white"><LogOut className="size-5" aria-hidden />Cerrar sesión</button></li>

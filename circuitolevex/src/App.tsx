@@ -3,9 +3,11 @@ import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Spinner } from './components/ui'
-import { listenSignals, queryClient, siteQuery } from './lib/api'
+import { listenSignals, PUBLIC_RELATED, queryClient, siteQuery } from './lib/api'
 import { registerServiceWorker } from './lib/app'
-import { Contact, Finals, Goals, Home, Legal, NotFound, SettingsPage, Sponsors } from './pages/simple'
+import { Home } from './pages/Home'
+import { PlayerPage, Players } from './pages/Players'
+import { Contact, Finals, Goals, Legal, NotFound, SettingsPage, Sponsors } from './pages/simple'
 import { Ranking } from './pages/Ranking'
 import { ReviewsPage } from './pages/Reviews'
 import { Tournaments } from './pages/Tournaments'
@@ -35,7 +37,7 @@ function Shell() {
   const { data, isError } = useQuery(siteQuery)
   useEffect(() => { if (data) window.__splash?.done(); else if (isError) window.__splash?.fail() }, [data, isError])
   useEffect(() => listenSignals('signals', (topic) => {
-    queryClient.invalidateQueries({ queryKey: [topic] })
+    for (const t of [topic, ...(PUBLIC_RELATED[topic] ?? [])]) queryClient.invalidateQueries({ queryKey: [t] })
   }, () => queryClient.invalidateQueries()), [])
   if (!data) return null
   return (
@@ -47,6 +49,8 @@ function Shell() {
         <Route path="torneos/:id" element={<TournamentPage />} />
         <Route path="master-finals" element={<Finals />} />
         <Route path="ranking" element={<Ranking />} />
+        <Route path="jugadores" element={<Players />} />
+        <Route path="jugadores/:key" element={<PlayerPage />} />
         <Route path="resenas" element={<ReviewsPage />} />
         <Route path="patrocinadores" element={<Sponsors />} />
         <Route path="contacto" element={<Contact />} />

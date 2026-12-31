@@ -26,12 +26,12 @@ function site(siteUrl: string): Plugin {
         c.viteMetadata?.importedCss.forEach((f) => initial.add(f))
       }
       items.forEach((c) => c.type === 'chunk' && c.isEntry && visit(c.fileName))
-      items.forEach((a) => a.type === 'asset' && /latin-wght-normal.*woff2$/.test(a.fileName) && !/ext/.test(a.fileName) && initial.add(a.fileName))
+      items.forEach((a) => a.type === 'asset' && /(latin-wght-normal|condensed-latin-\d+-normal).*woff2$/.test(a.fileName) && !/ext/.test(a.fileName) && initial.add(a.fileName))
       const files = [...initial].sort().map((f) => '/' + f)
       const template = readFileSync(new URL('./src/sw.template.js', import.meta.url), 'utf8')
       const id = createHash('sha256').update(items.map((i) => i.fileName).sort().join() + template + readFileSync(new URL('./public/img/logo.webp', import.meta.url), 'base64') + readFileSync(new URL('./public/offline.html', import.meta.url), 'utf8')).digest('hex').slice(0, 10)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: template.replace('__ID__', id).replace('__FILES__', JSON.stringify(files)) })
-      const pages = ['', 'objetivos', 'torneos', 'master-finals', 'ranking', 'resenas', 'patrocinadores', 'contacto', 'aviso-legal', 'privacidad', 'cookies']
+      const pages = ['', 'objetivos', 'torneos', 'master-finals', 'ranking', 'jugadores', 'resenas', 'patrocinadores', 'contacto', 'aviso-legal', 'privacidad', 'cookies']
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n${siteUrl ? `Sitemap: ${siteUrl}/sitemap.xml\n` : ''}` })
       if (siteUrl) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source:
         `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${siteUrl}/${p}</loc></url>`).join('\n')}\n</urlset>\n` })

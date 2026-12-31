@@ -92,6 +92,9 @@ SUPABASE_URL=http://127.0.0.1:54321 ANON_KEY=... SERVICE_KEY=... npm run test:se
 
 ## Cómo funcionan algunos detalles
 
+- **Perfiles de jugadores:** se crean solos con los rankings visibles y los cuadros publicados. Se identifican por el nombre, así que escríbelo igual en el ranking y en las inscripciones. No se ofrecen a los buscadores.
+- **Evolución del ranking:** compara con la clasificación que había antes del primer cambio del último día en que se modificó.
+- **Premios:** campo opcional de cada torneo. Vacío, no se muestra.
 - **Reseñas:** llegan al panel como pendientes y solo se ven en la web cuando se aprueban.
 - **Fecha pasada:** el torneo aparece como Finalizado y deja de admitir inscripciones.
 - **Completo:** se muestra solo cuando se llenan todas las categorías, y vuelve a abrirse si se libera una plaza.

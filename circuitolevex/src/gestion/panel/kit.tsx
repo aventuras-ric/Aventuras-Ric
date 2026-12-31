@@ -11,7 +11,7 @@ import { run, supabase } from '@/lib/supabase'
 export interface AdminSettings extends Settings { id: 1; default_price_cents: number; default_price_type: PriceType; default_capacity: number }
 export interface AdminTournament {
   id: string; club: string; address: string; province: string; photo_url: string | null; event_date: string | null
-  price_cents: number; price_type: PriceType; status: Status; sort_order: number
+  price_cents: number; price_type: PriceType; status: Status; prizes: string; sort_order: number
   categories: { category: Category; capacity: number; start_time: string | null }[]
 }
 export interface Registration {
@@ -222,10 +222,10 @@ export function usePrint() {
 }
 
 export const Head = ({ title, children }: { title: string; children?: ReactNode }) => (
-  <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl">{title}</h1><div className="flex flex-wrap gap-2">{children}</div></div>
+  <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-5xl">{title}</h1><div className="flex flex-wrap gap-2">{children}</div></div>
 )
 export const Stat = ({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) => (
-  <div className="card p-5"><p className="text-sm text-muted">{label}</p><p className={`mt-1 text-2xl font-extrabold tabular-nums tracking-tight ${tone ?? ''}`}>{value}</p></div>
+  <div className="card p-5"><p className="text-sm text-muted">{label}</p><p className={`num mt-2 text-4xl ${tone ?? ''}`}>{value}</p></div>
 )
 export function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
